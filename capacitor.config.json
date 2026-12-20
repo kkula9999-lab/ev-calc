@@ -1,0 +1,14 @@
+{
+  "appId": "au.ken.evcharge",
+  "appName": "EV Calc",
+  "plugins": {
+    "LocalNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  },
+  "webDir": "www"
+}

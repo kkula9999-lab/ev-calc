@@ -1,0 +1,24 @@
+{
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/local-notifications": "8.3.1"
+  },
+  "description": "EV Calc \u2014 EV charging calculator (any EV; Synergy WA rates preset) - Capacitor Android + iOS",
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "name": "ev-calc",
+  "private": true,
+  "scripts": {
+    "android": "npx cap sync android",
+    "ios": "npx cap sync ios",
+    "sync": "npx cap sync",
+    "test": "node --test tests/calc.test.mjs"
+  },
+  "version": "3.7.2"
+}
