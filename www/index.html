@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>EV Calc</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>🔋 EV Calc</h1>
+  <p class="sub" id="sub">Nissan Leaf ZE1 · 40 kWh · Synergy EV Add On</p>
+
+  <nav class="tabs" aria-label="Pages">
+    <button type="button" id="tabCalculator" class="tab selected" aria-pressed="true" data-i18n="tabCalculator">Calc</button>
+    <button type="button" id="tabCharge" class="tab" aria-pressed="false" data-i18n="tabCharge">Charge</button>
+    <button type="button" id="tabHistory" class="tab" aria-pressed="false" data-i18n="tabHistory">History</button>
+    <button type="button" id="tabSettings" class="tab" aria-pressed="false" data-i18n="tabSettings">Settings</button>
+    <button type="button" id="tabCalibration" class="tab" aria-pressed="false" data-i18n="tabCalibration">Calibration</button>
+  </nav>
+
+  <div id="pageCalculator">
+
+  <section class="card">
+    <div class="grid2">
+      <label><span id="calcInitialPctLabel">Battery now %</span> <span id="initialPctValue" class="pct-value"></span>
+        <input id="initialPct" type="number" inputmode="decimal" min="0" max="99" step="1">
+        <span class="slider-row"><button type="button" class="slider-step" data-slider-step="initialPct:-1" aria-label="Decrease battery now by 1 percent">−</button><input id="initialPctRange" type="range" min="0" max="100" step="1" aria-label="Battery percent slider"><button type="button" class="slider-step" data-slider-step="initialPct:1" aria-label="Increase battery now by 1 percent">+</button></span>
+      </label>
+      <label id="targetPctField"><span data-i18n="targetPct">Charge to %</span> <span id="targetPctValue" class="pct-value"></span>
+        <input id="targetPct" type="number" inputmode="decimal" min="1" max="100" step="1">
+        <span class="slider-row"><button type="button" class="slider-step" data-slider-step="targetPct:-1" aria-label="Decrease charge to by 1 percent">−</button><input id="targetPctRange" type="range" min="0" max="100" step="1" aria-label="Charge to percent slider"><button type="button" class="slider-step" data-slider-step="targetPct:1" aria-label="Increase charge to by 1 percent">+</button></span>
+      </label>
+    </div>
+    <div class="row" id="targetChips">
+      <button type="button" class="chip" data-target="80" data-i18n="target80">Charge to 80%</button>
+      <button type="button" class="chip" data-target="100" data-i18n="target100">Charge to 100%</button>
+    </div>
+    <div class="grid2">
+      <label><span data-i18n="current">Current (A)</span>
+        <input id="amps" type="number" inputmode="decimal" min="1" step="0.5">
+      </label>
+      <label><span data-i18n="voltage">Voltage (V)</span>
+        <select id="voltsSelect"><option value="100">100 V</option><option value="110">110 V</option><option value="120">120 V</option><option value="208">208 V</option><option value="220">220 V</option><option value="230">230 V</option><option value="240">240 V</option><option value="custom" data-i18n="custom">Custom…</option></select>
+        <input id="volts" type="number" inputmode="decimal" min="1" step="1" hidden aria-label="Custom voltage (V)">
+      </label>
+    </div>
+    <div class="row wrap" aria-label="Current presets">
+      <button type="button" class="chip" data-amps="6">6A</button>
+      <button type="button" class="chip" data-amps="8">8A</button>
+      <button type="button" class="chip" data-amps="10">10A</button>
+      <button type="button" class="chip" data-amps="15">15A</button>
+      <button type="button" class="chip" data-amps="16">16A</button>
+      <button type="button" class="chip" data-amps="32">32A</button>
+    </div>
+
+    <fieldset>
+      <legend data-i18n="timeMode">Time mode</legend>
+      <label class="radio"><input type="radio" name="mode" value="start"> <span data-i18n="startAt">Start at</span></label>
+      <label class="radio"><input type="radio" name="mode" value="finish"> <span data-i18n="finishBy">Finish by</span></label>
+      <label class="radio"><input type="radio" name="mode" value="window"> <span data-i18n="startFinish">Start + Finish</span></label>
+    </fieldset>
+    <div class="timepicker">
+      <span id="timeLabel" class="timepicker-label">Start at</span>
+      <div class="timepicker-row">
+        <label><span data-i18n="date">Date</span>
+          <input id="timeDate" type="date">
+        </label>
+        <label><span data-i18n="hour">Hour (24h)</span>
+          <select id="timeHour" aria-label="Hour, 24-hour"></select>
+        </label>
+        <span class="timepicker-colon" aria-hidden="true">:</span>
+        <label><span data-i18n="minute">Minute</span>
+          <select id="timeMinute" aria-label="Minute"></select>
+        </label>
+      </div>
+    </div>
+    <p class="hint" id="timeReadout" aria-live="polite"></p>
+    <div class="timepicker" id="finishPicker" hidden>
+      <span class="timepicker-label" data-i18n="finishAt">Finish at</span>
+      <div class="timepicker-row">
+        <label><span data-i18n="date">Date</span>
+          <input id="finishDate" type="date">
+        </label>
+        <label><span data-i18n="hour">Hour (24h)</span>
+          <select id="finishHour" aria-label="Finish hour, 24-hour"></select>
+        </label>
+        <span class="timepicker-colon" aria-hidden="true">:</span>
+        <label><span data-i18n="minute">Minute</span>
+          <select id="finishMinute" aria-label="Finish minute"></select>
+        </label>
+      </div>
+    </div>
+    <p class="hint" id="finishReadout" aria-live="polite" hidden></p>
+    <div class="row wrap" id="startPresets" aria-label="Start time presets">
+      <span class="preset-label" data-i18n="startAt">Start at</span>
+      <button type="button" class="chip" data-preset-mode="start" data-preset="now" data-i18n="now">Now</button>
+      <button type="button" class="chip" data-preset-mode="start" data-preset="21:05">21:05</button>
+      <button type="button" class="chip" data-preset-mode="start" data-preset="23:05">23:05</button>
+      <button type="button" class="chip" data-preset-mode="start" data-preset="09:05">09:05</button>
+    </div>
+    <div class="row wrap" id="finishPresets" aria-label="Finish time presets" hidden>
+      <span class="preset-label" data-i18n="finishAt">Finish at</span>
+      <button type="button" class="chip" data-preset-mode="finish" data-preset="14:55">14:55</button>
+      <button type="button" class="chip" data-preset-mode="finish" data-preset="05:55">05:55</button>
+      <button type="button" class="chip" data-preset-mode="finish" data-preset="07:30">07:30</button>
+    </div>
+
+    <label><span data-i18n="plan">Synergy plan</span>
+      <select id="planId">
+        <option value="a1">Home Plan (A1) — flat 33.2621¢/kWh</option>
+        <option value="midday">Midday Saver — 09:00–15:00 8.852¢</option>
+        <option value="ev">EV Add On — 23:00–06:00 19.9172¢</option>
+      </select>
+    </label>
+
+    <label><span data-i18n="prepReminder">Preparation reminder (before start)</span>
+      <select id="prepMinutes">
+        <option value="5" data-i18n="min5">5 minutes before</option>
+        <option value="10" data-i18n="min10">10 minutes before</option>
+        <option value="15" data-i18n="min15">15 minutes before</option>
+      </select>
+    </label>
+    <fieldset class="car-timers-fieldset">
+      <legend><button type="button" class="collapse-toggle" id="calcTimersToggle" aria-expanded="true" aria-controls="calcTimersBody"><span data-i18n="carTimer">Car charge timers (Leaf ZE1)</span><span class="collapse-chevron" aria-hidden="true">▾</span></button></legend>
+      <p class="hint timer-summary" id="calcTimerSummary" hidden></p>
+      <div id="calcTimersBody">
+        <div class="timer-toggle-row">
+          <label class="radio"><input type="checkbox" id="calcTimer1Enabled"> Timer 1</label>
+          <label class="radio"><input type="checkbox" id="calcTimer2Enabled"> Timer 2</label>
+        </div>
+        <div class="timer-times-row">
+          <div class="timer-time-slot">
+            <span class="timer-time-label" data-i18n="timer1Start">Timer 1 start</span>
+            <select id="calcT1StartHour" aria-label="Timer 1 start hour, 24-hour"></select>
+            <span class="timepicker-colon" aria-hidden="true">:</span>
+            <select id="calcT1StartMinute" aria-label="Timer 1 start minute"></select>
+          </div>
+          <div class="timer-time-slot">
+            <span class="timer-time-label" data-i18n="timer1End">Timer 1 end</span>
+            <select id="calcT1EndHour" aria-label="Timer 1 end hour, 24-hour"></select>
+            <span class="timepicker-colon" aria-hidden="true">:</span>
+            <select id="calcT1EndMinute" aria-label="Timer 1 end minute"></select>
+          </div>
+          <div class="timer-time-slot">
+            <span class="timer-time-label" data-i18n="timer2Start">Timer 2 start</span>
+            <select id="calcT2StartHour" aria-label="Timer 2 start hour, 24-hour"></select>
+            <span class="timepicker-colon" aria-hidden="true">:</span>
+            <select id="calcT2StartMinute" aria-label="Timer 2 start minute"></select>
+          </div>
+          <div class="timer-time-slot">
+            <span class="timer-time-label" data-i18n="timer2End">Timer 2 end</span>
+            <select id="calcT2EndHour" aria-label="Timer 2 end hour, 24-hour"></select>
+            <span class="timepicker-colon" aria-hidden="true">:</span>
+            <select id="calcT2EndMinute" aria-label="Timer 2 end minute"></select>
+          </div>
+        </div>
+        <div class="timer-behaviour" id="calcTimer1BehaviourBox" hidden>
+          <label class="radio timer-behaviour-option"><input type="radio" name="calcTimer1Behaviour" value="follow" checked> <span><span data-i18n="followTimer">Follow car timer</span><small data-i18n="followTimerHint">Charging pauses outside the timer window. Finish time and cost are recalculated.</small></span></label>
+          <label class="radio timer-behaviour-option"><input type="radio" name="calcTimer1Behaviour" value="ignore"> <span><span data-i18n="ignoreTimer">Ignore car timer</span><small data-i18n="ignoreTimerHint">I'll disable it in the car. Calculate from the set start time.</small></span></label>
+        </div>
+        <div class="timer-behaviour" id="calcTimer2BehaviourBox" hidden>
+          <label class="radio timer-behaviour-option"><input type="radio" name="calcTimer2Behaviour" value="follow" checked> <span><span data-i18n="followTimer">Follow car timer</span><small data-i18n="followTimerHint">Charging pauses outside the timer window. Finish time and cost are recalculated.</small></span></label>
+          <label class="radio timer-behaviour-option"><input type="radio" name="calcTimer2Behaviour" value="ignore"> <span><span data-i18n="ignoreTimer">Ignore car timer</span><small data-i18n="ignoreTimerHint">I'll disable it in the car. Calculate from the set start time.</small></span></label>
+        </div>
+        <p class="hint" data-i18n="timerHint">Tick either or both — both can be on at once; both off = no car timer. Defaults come from Settings; edit here for this session only. The car only charges inside the enabled windows.</p>
+      </div>
+      <p id="calcTimerWarning" class="error" role="status" hidden></p>
+    </fieldset>
+    <button type="button" id="cloneToChargeBtn" class="primary clone-btn" data-i18n="cloneToCharge">⧉ Use these values on Charge page</button>
+    <p class="hint" id="cloneDisabledHint" data-i18n="cloneDisabledHint" hidden>Charging in progress — clone is disabled so it cannot overwrite the Charge page values mid-session. Finish or cancel the session to clone again.</p>
+  </section>
+
+
+  <section class="card temp-card" id="tempCardCalc">
+    <h2 data-i18n="tempTitle">🌡️ Temperature</h2>
+    <div id="tempCalc"></div>
+  </section>
+
+  <section class="card" id="resultCard">
+    <h2 class="collapse-heading"><button type="button" class="collapse-toggle" id="calcResultToggle" aria-expanded="true" aria-controls="calcResultBody"><span data-i18n="result">Result</span><span class="collapse-chevron" aria-hidden="true">▾</span></button></h2>
+    <p id="error" class="error" hidden></p>
+    <div id="calcResultBody">
+      <div id="result"></div>
+      <div id="cheapest"></div>
+    </div>
+    <h3 class="collapse-heading timeline-heading"><button type="button" class="collapse-toggle" id="calcTimelineToggle" aria-expanded="true" aria-controls="calcTimelineBody"><span data-i18n="timeline">Charging timeline</span><span class="collapse-chevron" aria-hidden="true">▾</span></button></h3>
+    <div id="calcTimelineBody">
+      <div id="timebar"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="reminders">Reminders</h2>
+    <p class="hint" data-i18n="remindHint">Two reminders from Calc: preparation (before plugging in) and charging start. The finish alarm lives on the Charge page and follows the actual session. The app uses system notifications; in a browser you can download an .ics file to add them to your calendar.</p>
+    <div class="row wrap">
+      <button type="button" id="remindBtn" class="primary" data-i18n="setReminders">🔔 Set preparation + start reminders</button>
+      <button type="button" id="icsBtn" data-i18n="downloadIcs">📅 Download .ics calendar file</button>
+      <button type="button" id="cancelBtn" data-i18n="cancelReminders">Cancel preparation + start</button>
+    </div>
+    <p id="remindStatus" class="hint" role="status"></p>
+  </section>
+
+  </div>
+
+  <div id="pageCharge" hidden>
+  <section class="card">
+    <h2 data-i18n="tabCharge">Charge</h2>
+    <p class="hint" data-i18n="chargePageHint">These values are independent from the Calc page — clone from Calc, then adjust here. Charge now records using the values on this page.</p>
+    <div class="grid2">
+      <label><span id="chargeInitialPctLabel">Battery now %</span> <span id="cInitialPctValue" class="pct-value"></span>
+        <input id="cInitialPct" type="number" inputmode="decimal" min="0" max="99" step="1">
+        <span class="slider-row"><button type="button" class="slider-step" data-slider-step="cInitialPct:-1" aria-label="Decrease battery now by 1 percent">−</button><input id="cInitialPctRange" type="range" min="0" max="100" step="1" aria-label="Battery percent slider"><button type="button" class="slider-step" data-slider-step="cInitialPct:1" aria-label="Increase battery now by 1 percent">+</button></span>
+      </label>
+      <label><span data-i18n="targetPct">Charge to %</span> <span id="cTargetPctValue" class="pct-value"></span>
+        <input id="cTargetPct" type="number" inputmode="decimal" min="1" max="100" step="1">
+        <span class="slider-row"><button type="button" class="slider-step" data-slider-step="cTargetPct:-1" aria-label="Decrease charge to by 1 percent">−</button><input id="cTargetPctRange" type="range" min="0" max="100" step="1" aria-label="Charge to percent slider"><button type="button" class="slider-step" data-slider-step="cTargetPct:1" aria-label="Increase charge to by 1 percent">+</button></span>
+      </label>
+    </div>
+    <div class="row">
+      <button type="button" class="chip" data-ctarget="80" data-i18n="target80">Charge to 80%</button>
+      <button type="button" class="chip" data-ctarget="100" data-i18n="target100">Charge to 100%</button>
+    </div>
+    <div class="grid2">
+      <label><span data-i18n="current">Current (A)</span>
+        <input id="cAmps" type="number" inputmode="decimal" min="1" step="0.5">
+      </label>
+      <label><span data-i18n="voltage">Voltage (V)</span>
+        <select id="cVoltsSelect"><option value="100">100 V</option><option value="110">110 V</option><option value="120">120 V</option><option value="208">208 V</option><option value="220">220 V</option><option value="230">230 V</option><option value="240">240 V</option><option value="custom" data-i18n="custom">Custom…</option></select>
+        <input id="cVolts" type="number" inputmode="decimal" min="1" step="1" hidden aria-label="Custom voltage (V)">
+      </label>
+    </div>
+    <div class="row wrap" aria-label="Current presets">
+      <button type="button" class="chip" data-camps="6">6A</button>
+      <button type="button" class="chip" data-camps="8">8A</button>
+      <button type="button" class="chip" data-camps="10">10A</button>
+      <button type="button" class="chip" data-camps="15">15A</button>
+      <button type="button" class="chip" data-camps="16">16A</button>
+      <button type="button" class="chip" data-camps="32">32A</button>
+    </div>
+    <fieldset>
+      <legend data-i18n="timeMode">Time mode</legend>
+      <label class="radio"><input type="radio" name="cmode" value="start"> <span data-i18n="startAt">Start at</span></label>
+      <label class="radio"><input type="radio" name="cmode" value="finish"> <span data-i18n="finishBy">Finish by</span></label>
+    </fieldset>
+    <div class="timepicker">
+      <span id="cTimeLabel" class="timepicker-label">Start at</span>
+      <div class="timepicker-row">
+        <label><span data-i18n="date">Date</span>
+          <input id="cTimeDate" type="date">
+        </label>
+        <label><span data-i18n="hour">Hour (24h)</span>
+          <select id="cTimeHour" aria-label="Hour, 24-hour"></select>
+        </label>
+        <span class="timepicker-colon" aria-hidden="true">:</span>
+        <label><span data-i18n="minute">Minute</span>
+          <select id="cTimeMinute" aria-label="Minute"></select>
+        </label>
+      </div>
+    </div>
+    <p class="hint" id="cTimeReadout" aria-live="polite"></p>
+    <div class="row wrap" id="cStartPresets" aria-label="Start time presets">
+      <button type="button" class="chip" data-cpreset-mode="start" data-cpreset="now" data-i18n="now">Now</button>
+      <button type="button" class="chip" data-cpreset-mode="start" data-cpreset="21:05">21:05</button>
+      <button type="button" class="chip" data-cpreset-mode="start" data-cpreset="23:05">23:05</button>
+      <button type="button" class="chip" data-cpreset-mode="start" data-cpreset="09:05">09:05</button>
+    </div>
+    <div class="row wrap" id="cFinishPresets" aria-label="Finish time presets" hidden>
+      <button type="button" class="chip" data-cpreset-mode="finish" data-cpreset="14:55">14:55</button>
+      <button type="button" class="chip" data-cpreset-mode="finish" data-cpreset="05:55">05:55</button>
+      <button type="button" class="chip" data-cpreset-mode="finish" data-cpreset="07:30">07:30</button>
+    </div>
+    <label><span data-i18n="plan">Synergy plan</span>
+      <select id="cPlanId">
+        <option value="a1">Home Plan (A1) — flat 33.2621¢/kWh</option>
+        <option value="midday">Midday Saver — 09:00–15:00 8.852¢</option>
+        <option value="ev">EV Add On — 23:00–06:00 19.9172¢</option>
+      </select>
+    </label>
+    <label><span data-i18n="prepReminder">Preparation reminder (before start)</span>
+      <select id="cPrepMinutes">
+        <option value="5" data-i18n="min5">5 minutes before</option>
+        <option value="10" data-i18n="min10">10 minutes before</option>
+        <option value="15" data-i18n="min15">15 minutes before</option>
+      </select>
+    </label>
+    <fieldset class="car-timers-fieldset">
+      <legend><button type="button" class="collapse-toggle" id="chargeTimersToggle" aria-expanded="true" aria-controls="chargeTimersBody"><span data-i18n="carTimer">Car charge timers (Leaf ZE1)</span><span class="collapse-chevron" aria-hidden="true">▾</span></button></legend>
+      <p class="hint timer-summary" id="chargeTimerSummary" hidden></p>
+      <div id="chargeTimersBody">
+        <div class="timer-toggle-row">
+          <label class="radio"><input type="checkbox" id="carTimer1Enabled"> Timer 1</label>
+          <label class="radio"><input type="checkbox" id="carTimer2Enabled"> Timer 2</label>
+        </div>
+        <div class="timer-times-row">
+          <div class="timer-time-slot">
+            <span class="timer-time-label" data-i18n="timer1Start">Timer 1 start</span>
+            <select id="ct1StartHour" aria-label="Timer 1 start hour, 24-hour"></select>
+            <span class="timepicker-colon" aria-hidden="true">:</span>
+            <select id="ct1StartMinute" aria-label="Timer 1 start minute"></select>
+          </div>
+          <div class="timer-time-slot">
+            <span class="timer-time-label" data-i18n="timer1End">Timer 1 end</span>
+            <select id="ct1EndHour" aria-label="Timer 1 end hour, 24-hour"></select>
+            <span class="timepicker-colon" aria-hidden="true">:</span>
+            <select id="ct1EndMinute" aria-label="Timer 1 end minute"></select>
+          </div>
+          <div class="timer-time-slot">
+            <span class="timer-time-label" data-i18n="timer2Start">Timer 2 start</span>
+            <select id="ct2StartHour" aria-label="Timer 2 start hour, 24-hour"></select>
+            <span class="timepicker-colon" aria-hidden="true">:</span>
+            <select id="ct2StartMinute" aria-label="Timer 2 start minute"></select>
+          </div>
+          <div class="timer-time-slot">
+            <span class="timer-time-label" data-i18n="timer2End">Timer 2 end</span>
+            <select id="ct2EndHour" aria-label="Timer 2 end hour, 24-hour"></select>
+            <span class="timepicker-colon" aria-hidden="true">:</span>
+            <select id="ct2EndMinute" aria-label="Timer 2 end minute"></select>
+          </div>
+        </div>
+        <div class="timer-behaviour" id="chargeTimer1BehaviourBox" hidden>
+          <label class="radio timer-behaviour-option"><input type="radio" name="chargeTimer1Behaviour" value="follow" checked> <span><span data-i18n="followTimer">Follow car timer</span><small data-i18n="followTimerHint">Charging pauses outside the timer window. Finish time and cost are recalculated.</small></span></label>
+          <label class="radio timer-behaviour-option"><input type="radio" name="chargeTimer1Behaviour" value="ignore"> <span><span data-i18n="ignoreTimer">Ignore car timer</span><small data-i18n="ignoreTimerHint">I'll disable it in the car. Calculate from the set start time.</small></span></label>
+        </div>
+        <div class="timer-behaviour" id="chargeTimer2BehaviourBox" hidden>
+          <label class="radio timer-behaviour-option"><input type="radio" name="chargeTimer2Behaviour" value="follow" checked> <span><span data-i18n="followTimer">Follow car timer</span><small data-i18n="followTimerHint">Charging pauses outside the timer window. Finish time and cost are recalculated.</small></span></label>
+          <label class="radio timer-behaviour-option"><input type="radio" name="chargeTimer2Behaviour" value="ignore"> <span><span data-i18n="ignoreTimer">Ignore car timer</span><small data-i18n="ignoreTimerHint">I'll disable it in the car. Calculate from the set start time.</small></span></label>
+        </div>
+        <p class="hint" data-i18n="timerHint">Tick either or both — both can be on at once; both off = no car timer. Defaults come from Settings; edit here for this session only. The car only charges inside the enabled windows.</p>
+      </div>
+      <p id="timerWarning" class="error" role="status" hidden></p>
+    </fieldset>
+  </section>
+  <section class="card" id="chargeResultCard">
+    <h2 class="collapse-heading"><button type="button" class="collapse-toggle" id="chargeResultToggle" aria-expanded="true" aria-controls="chargeResultBody"><span data-i18n="result">Result</span><span class="collapse-chevron" aria-hidden="true">▾</span></button></h2>
+    <p id="cError" class="error" hidden></p>
+    <div id="chargeResultBody">
+      <div id="chargeResult"></div>
+    </div>
+    <h3 class="collapse-heading timeline-heading"><button type="button" class="collapse-toggle" id="chargeTimelineToggle" aria-expanded="true" aria-controls="chargeTimelineBody"><span data-i18n="timeline">Charging timeline</span><span class="collapse-chevron" aria-hidden="true">▾</span></button></h3>
+    <div id="chargeTimelineBody">
+      <div id="chargeTimebar"></div>
+    </div>
+  </section>
+  <section class="card temp-card" id="tempCardCharge">
+    <h2 data-i18n="tempTitle">🌡️ Temperature</h2>
+    <div id="tempCharge"></div>
+  </section>
+  <section class="card charge-card">
+    <div class="charge-btn-row">
+      <button type="button" id="chargeBtn" class="charge-now">⚡ Charge now</button>
+      <button type="button" id="chargePauseBtn" class="charge-pause" hidden>⏸ Pause</button>
+      <button type="button" id="chargeCancelBtn" class="charge-cancel" hidden data-i18n="cancel">✕ Cancel</button>
+    </div>
+    <div id="chargeTimer" class="charge-timer" aria-live="off" hidden>00:00:00</div>
+    <p id="chargeTimerLabel" class="charge-timer-label" hidden></p>
+    <div id="liveData" class="live-data" hidden>
+      <p class="live-data-title" data-i18n="liveSoFar">Live — so far</p>
+      <div class="live-data-grid">
+        <div><span data-i18n="liveBatteryKwh">Est. into battery</span><strong id="liveBatteryKwh">0.00 kWh</strong></div>
+        <div><span data-i18n="liveWallKwh">Est. from wall</span><strong id="liveWallKwh">0.00 kWh</strong></div>
+        <div><span data-i18n="liveCost">Est. cost so far</span><strong id="liveCost">$0.00</strong></div>
+      </div>
+      <p id="liveDataHint" class="hint"></p>
+    </div>
+    <p id="chargeStatus" class="hint" role="status">Records the actual session using the amps, volts and plan above. Tap Finish charge to review and edit the actual end time, final % and charger kWh before saving, or Cancel to discard. The Finish alarm below follows the session predicted finish.</p>
+    <div id="chargeAlarms">
+      <label class="radio"><input type="checkbox" id="finishAlarmToggle" checked> <span data-i18n="finishAlarm">Finish alarm</span></label>
+      <p id="finishAlarmStatus" class="hint" role="status"></p>
+      <p id="calibrationAlarmStatus" class="hint" role="status"></p>
+    </div>
+    <div id="calibration" hidden>
+      <p class="hint" data-i18n="calHint">Optional calibration: check the car whenever you like and log whatever % it shows — it doesn't need to be a round 10%. Your phone will buzz roughly every 10% worth of charging time as a reminder, so you don't need to keep watching. Once or twice is enough — it calibrates the real charging efficiency. If your charger has an LCD, also enter its cumulative kWh reading: that gives the actual wall energy and an estimated battery SoH.</p>
+      <div class="row wrap calibration-row">
+        <label class="milestone-pct-label"><span data-i18n="carNow">Car now %</span>
+          <input id="milestonePct" type="number" inputmode="decimal" min="0" max="100" step="1">
+        </label>
+        <label class="milestone-pct-label"><span data-i18n="chargerKwh">Charger kWh (LCD, optional)</span>
+          <input id="milestoneChargerKwh" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 12.34">
+        </label>
+        <button type="button" id="milestoneBtn" class="primary">Log % now</button>
+        <button type="button" id="milestoneUndoBtn" hidden data-i18n="undoLast">Undo last</button>
+      </div>
+      <p id="milestoneHint" class="hint"></p>
+      <div id="milestoneList"></div>
+    </div>
+    <div id="finishReview" hidden>
+      <h3 data-i18n="reviewTitle">Review before saving</h3>
+      <p class="hint" data-i18n="reviewHint">Charging may have stopped earlier or later than predicted. Edit the actual finish details below — duration, kWh and cost recalculate live. Nothing is saved until you tap Save record.</p>
+      <div class="timepicker">
+        <span class="timepicker-label" data-i18n="actualEnd">Actual end time (24h)</span>
+        <div class="timepicker-row">
+          <label>Date
+            <input id="reviewEndDate" type="date">
+          </label>
+          <label>Hour (24h)
+            <select id="reviewEndHour" aria-label="Actual end hour, 24-hour"></select>
+          </label>
+          <span class="timepicker-colon" aria-hidden="true">:</span>
+          <label>Minute
+            <select id="reviewEndMinute" aria-label="Actual end minute"></select>
+          </label>
+        </div>
+      </div>
+      <div class="grid2 review-grid">
+        <label><span data-i18n="finalPct">Final charge %</span>
+          <input id="reviewFinalPct" type="number" inputmode="decimal" min="0" max="100" step="1">
+        </label>
+        <label><span data-i18n="chargerKwh">Charger kWh (LCD, optional)</span>
+          <input id="reviewChargerKwh" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Cumulative LCD reading">
+        </label>
+        <label><span data-i18n="rangeLeft">Range left (km, optional)</span>
+          <input id="reviewRangeLeftKm" type="number" inputmode="decimal" min="0" step="1" placeholder="Dash range remaining">
+        </label>
+        <label><span data-i18n="driveMode">Range estimate mode</span>
+          <select id="reviewEcoMode">
+            <option value="non" data-i18n="modeNonEco">Non-eco</option>
+            <option value="eco" data-i18n="modeEco">Eco</option>
+          </select>
+        </label>
+      </div>
+      <div id="reviewSummary"></div>
+      <p id="reviewError" class="error" hidden></p>
+      <div class="row wrap review-actions">
+        <button type="button" id="reviewSaveBtn" class="primary" data-i18n="saveRecord">💾 Save record</button>
+        <button type="button" id="reviewBackBtn" data-i18n="backCharging">← Back to charging</button>
+      </div>
+    </div>
+    <div id="calibrationResult" hidden>
+      <p id="calibrationResultText" class="hint" role="status"></p>
+      <button type="button" id="applyEfficiencyBtn" class="primary">Apply calibrated efficiency</button>
+      <button type="button" id="applySohBtn" class="primary" hidden>Apply calibrated SoH</button>
+    </div>
+  </section>
+  </div>
+
+  <div id="pageHistory" hidden>
+    <section class="card">
+      <h2 data-i18n="historyTitle">Charging history</h2>
+      <div id="historyTotals"></div>
+      <div id="historyMonthly"></div>
+      <div id="historyEdit" hidden>
+        <h3 data-i18n="editTitle">Edit charging record</h3>
+        <p class="hint" data-i18n="editHint">Duration, kWh and cost recalculate live. Nothing changes until you tap Save changes.</p>
+        <div class="timepicker">
+          <span class="timepicker-label" data-i18n="start24">Start (24h)</span>
+          <div class="timepicker-row">
+            <label>Date <input id="editStartDate" type="date"></label>
+            <label>Hour (24h) <select id="editStartHour" aria-label="Edit start hour, 24-hour"></select></label>
+            <span class="timepicker-colon" aria-hidden="true">:</span>
+            <label>Minute <select id="editStartMinute" aria-label="Edit start minute"></select></label>
+          </div>
+        </div>
+        <div class="timepicker">
+          <span class="timepicker-label" data-i18n="end24">End (24h)</span>
+          <div class="timepicker-row">
+            <label>Date <input id="editEndDate" type="date"></label>
+            <label>Hour (24h) <select id="editEndHour" aria-label="Edit end hour, 24-hour"></select></label>
+            <span class="timepicker-colon" aria-hidden="true">:</span>
+            <label>Minute <select id="editEndMinute" aria-label="Edit end minute"></select></label>
+          </div>
+        </div>
+        <div class="grid2 review-grid">
+          <label><span data-i18n="current">Current (A)</span> <input id="editAmps" type="number" inputmode="decimal" min="0" step="0.5"></label>
+          <label><span data-i18n="voltage">Voltage (V)</span> <input id="editVolts" type="number" inputmode="decimal" min="0" step="1"></label>
+          <label><span data-i18n="initialPct">Initial charge %</span> <input id="editInitialPct" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="If stored"></label>
+          <label><span data-i18n="finalPct">Final charge %</span> <input id="editFinalPct" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="If stored"></label>
+          <label><span data-i18n="chargerKwh">Charger kWh (LCD, optional)</span> <input id="editChargerKwh" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Cumulative LCD reading"></label>
+          <label><span data-i18n="rangeLeft">Range left (km, optional)</span> <input id="editRangeLeftKm" type="number" inputmode="decimal" min="0" step="1" placeholder="Dash range remaining"></label>
+          <label><span data-i18n="driveMode">Range estimate mode</span>
+            <select id="editEcoMode">
+              <option value="" data-i18n="modeNone">Not recorded</option>
+              <option value="non" data-i18n="modeNonEco">Non-eco</option>
+              <option value="eco" data-i18n="modeEco">Eco</option>
+            </select>
+          </label>
+          <label><span data-i18n="plan">Synergy plan</span>
+            <select id="editPlanId">
+              <option value="a1">Home Plan (A1)</option>
+              <option value="midday">Midday Saver</option>
+              <option value="ev">EV Add On</option>
+            </select>
+          </label>
+        </div>
+        <div id="historyEditSummary"></div>
+        <p id="historyEditError" class="error" hidden></p>
+        <div class="row wrap review-actions">
+          <button type="button" id="historyEditSaveBtn" class="primary" data-i18n="saveChanges">💾 Save changes</button>
+          <button type="button" id="historyEditCancelBtn" data-i18n="cancelPlain">Cancel</button>
+        </div>
+      </div>
+      <div id="historyList"></div>
+      <div class="row wrap">
+        <button type="button" id="exportCsvBtn" data-i18n="exportCsv">⬇ Export CSV</button>
+        <button type="button" id="importCsvBtn" data-i18n="importCsv">⬆ Import CSV</button>
+        <input type="file" id="importCsvFile" accept=".csv,text/csv" hidden>
+        <button type="button" id="clearHistoryBtn" data-i18n="clearHistory">Clear all history</button>
+      </div>
+      <p id="historyStatus" class="hint" role="status"></p>
+    </section>
+  </div>
+
+
+  <div id="pageSettings" hidden>
+    <section class="card">
+      <h2 data-i18n="tabSettings">Settings</h2>
+      <label><span data-i18n="language">Language</span>
+        <select id="language">
+          <option value="en">English</option>
+          <option value="zh">繁體中文（廣東話）</option>
+          <option value="ja">日本語</option>
+        </select>
+      </label>
+      <label><span data-i18n="carName">Car name (shown at top)</span>
+        <input id="carName" type="text" maxlength="60">
+      </label>
+      <h3 data-i18n="carTimers">Car charge timers (Leaf ZE1 defaults)</h3>
+      <div class="timer-times-row">
+        <div class="timer-time-slot">
+          <span class="timer-time-label" data-i18n="timer1Start">Timer 1 start</span>
+          <select id="t1StartHour" aria-label="Timer 1 start hour, 24-hour"></select>
+          <span class="timepicker-colon" aria-hidden="true">:</span>
+          <select id="t1StartMinute" aria-label="Timer 1 start minute"></select>
+        </div>
+        <div class="timer-time-slot">
+          <span class="timer-time-label" data-i18n="timer1End">Timer 1 end</span>
+          <select id="t1EndHour" aria-label="Timer 1 end hour, 24-hour"></select>
+          <span class="timepicker-colon" aria-hidden="true">:</span>
+          <select id="t1EndMinute" aria-label="Timer 1 end minute"></select>
+        </div>
+        <div class="timer-time-slot">
+          <span class="timer-time-label" data-i18n="timer2Start">Timer 2 start</span>
+          <select id="t2StartHour" aria-label="Timer 2 start hour, 24-hour"></select>
+          <span class="timepicker-colon" aria-hidden="true">:</span>
+          <select id="t2StartMinute" aria-label="Timer 2 start minute"></select>
+        </div>
+        <div class="timer-time-slot">
+          <span class="timer-time-label" data-i18n="timer2End">Timer 2 end</span>
+          <select id="t2EndHour" aria-label="Timer 2 end hour, 24-hour"></select>
+          <span class="timepicker-colon" aria-hidden="true">:</span>
+          <select id="t2EndMinute" aria-label="Timer 2 end minute"></select>
+        </div>
+      </div>
+      <p class="hint" data-i18n="carTimersHint">Default windows for the car's two charge timers. Tick Timer 1 and/or Timer 2 per session on the Charge page (both can be on).</p>
+      <h3 data-i18n="tempTitle">🌡️ Temperature</h3>
+      <label><span data-i18n="barColourMode">Time bar colours</span>
+        <select id="barColourMode">
+          <option value="temperature" data-i18n="colourTemperature">Temperature</option>
+          <option value="synergy" data-i18n="colourSynergy">Synergy plan</option>
+          <option value="hybrid" data-i18n="colourHybrid">Hybrid (both)</option>
+        </select>
+      </label>
+      <label><span data-i18n="weatherPostcode">Weather postcode (fallback)</span>
+        <input id="weatherPostcode" type="text" inputmode="numeric" maxlength="4" placeholder="6000">
+      </label>
+      <div class="row wrap">
+        <button type="button" id="useLocationBtn" data-i18n="useLocation">📍 Use my location</button>
+        <button type="button" id="refreshWeatherBtn" data-i18n="refreshWeather">↻ Refresh weather</button>
+      </div>
+      <p class="hint" id="weatherStatus" role="status"></p>
+      <p class="hint" data-i18n="weatherHint">Outdoor temperature from Open-Meteo (no account). Location is rounded and kept on this device only; if location is denied, the postcode above is used (Perth by default).</p>
+      <h3 data-i18n="advanced">Advanced settings</h3>
+      <div class="grid2">
+        <label><span data-i18n="nominal">Battery capacity, nominal (kWh)</span>
+          <input id="nominalKwh" type="number" inputmode="decimal" step="0.1">
+        </label>
+        <label><span data-i18n="soh">Battery health SoH %</span>
+          <input id="sohPct" type="number" inputmode="decimal" step="0.5">
+        </label>
+        <label><span data-i18n="efficiency">Charging efficiency %</span>
+          <input id="efficiencyPct" type="number" inputmode="decimal" step="1">
+        </label>
+        <label><span data-i18n="cap">Car charge limit (kW)</span>
+          <input id="capKw" type="number" inputmode="decimal" step="0.1">
+        </label>
+        <label><span id="consumptionLabel">Consumption (kWh/100km)</span>
+          <input id="consumption" type="number" inputmode="decimal" step="0.1">
+        </label>
+        <label><span data-i18n="consumptionUnit">Consumption unit</span>
+          <select id="consumptionUnit">
+            <option value="kwh100">kWh/100km</option>
+            <option value="kmkwh">km/kWh</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint" data-i18n="advHint">Defaults: 40kWh × 92% SoH = 36.8kWh usable; 90% efficiency; Leaf AC limit 6.6kW; consumption 15kWh/100km. All editable and saved automatically.</p>
+      <hr class="build-sep">
+      <p class="hint build-stamp" id="buildStamp">EV Calc · Build 20261220-03-07-rev02</p>
+    </section>
+  </div>
+
+  <div id="pageCalibration" hidden>
+    <section class="card">
+      <h2 data-i18n="calTitle">Calibration log</h2>
+      <p class="hint" data-i18n="calPageHint">Log the dash battery % and range left any time — daily, or after charging (add the charger kWh then). Always pick Eco or Non-eco: the dash range estimate differs by mode, so the two are kept separate. Range and kWh are optional; leaving them blank does not affect your existing calibration.</p>
+      <div id="calStats"></div>
+      <h3 id="calFormTitle" data-i18n="addEntry">Add entry</h3>
+      <div class="timepicker">
+        <span class="timepicker-label" data-i18n="calWhen">Date &amp; time (24h)</span>
+        <div class="timepicker-row">
+          <label><span data-i18n="date">Date</span> <input id="calDate" type="date"></label>
+          <label><span data-i18n="hour">Hour (24h)</span> <select id="calHour" aria-label="Calibration hour, 24-hour"></select></label>
+          <span class="timepicker-colon" aria-hidden="true">:</span>
+          <label><span data-i18n="minute">Minute</span> <select id="calMinute" aria-label="Calibration minute"></select></label>
+        </div>
+      </div>
+      <div class="grid2 review-grid">
+        <label><span data-i18n="batteryPct">Battery %</span>
+          <input id="calPct" type="number" inputmode="decimal" min="0" max="100" step="1">
+        </label>
+        <label><span data-i18n="rangeLeft">Range left (km, optional)</span>
+          <input id="calRangeKm" type="number" inputmode="decimal" min="0" step="1" placeholder="Dash range remaining">
+        </label>
+        <label><span data-i18n="driveMode">Range estimate mode</span>
+          <select id="calMode">
+            <option value="non" data-i18n="modeNonEco">Non-eco</option>
+            <option value="eco" data-i18n="modeEco">Eco</option>
+          </select>
+        </label>
+        <label><span data-i18n="entryType">Entry type</span>
+          <select id="calType">
+            <option value="daily" data-i18n="typeDaily">Daily check</option>
+            <option value="after" data-i18n="typeAfter">After charging</option>
+          </select>
+        </label>
+        <label><span data-i18n="calStartPct">Charge start % (optional, after charging)</span>
+          <input id="calStartPct" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="e.g. 10">
+        </label>
+        <label><span data-i18n="calChargerKwh">Charger kWh for this charge (optional)</span>
+          <input id="calChargerKwh" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 17.90">
+        </label>
+        <label><span data-i18n="noteOptional">Note (optional)</span>
+          <input id="calNote" type="text" maxlength="120">
+        </label>
+      </div>
+      <p id="calError" class="error" hidden></p>
+      <div class="row wrap review-actions">
+        <button type="button" id="calSaveBtn" class="primary" data-i18n="addEntry">Add entry</button>
+        <button type="button" id="calCancelEditBtn" hidden data-i18n="cancelPlain">Cancel</button>
+      </div>
+      <div id="calList"></div>
+      <div class="row wrap">
+        <button type="button" id="exportCalCsvBtn" data-i18n="exportCalCsv">⬇ Export calibration CSV</button>
+        <button type="button" id="importCalCsvBtn" data-i18n="importCalCsv">⬆ Import calibration CSV</button>
+        <input type="file" id="importCalCsvFile" accept=".csv,text/csv" hidden>
+      </div>
+      <p id="calStatus" class="hint" role="status"></p>
+    </section>
+  </div>
+
+  <footer class="hint" data-i18n="footer">Cost is split across Synergy time bands (rates from 1 Jul 2026, inc. GST). Charging slows down near full (especially above 80%), so times are estimates.</footer>
+  <div id="chargeDialog" class="dialog-backdrop" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="chargeDialogText">
+      <p id="chargeDialogText"></p>
+      <div class="dialog-actions">
+        <button type="button" id="dlgPlanned" class="primary"></button>
+        <button type="button" id="dlgNow"></button>
+        <button type="button" id="dlgCancel" data-i18n="cancelPlain">Cancel</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="capacitor.js"></script>
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
