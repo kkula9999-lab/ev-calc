@@ -1,0 +1,89 @@
+name: Build iOS unsigned IPA (LiveContainer)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ios:
+    # IPA compilation needs macOS + Xcode; it cannot be done on Windows/Linux.
+    # The output is an UNSIGNED .ipa for LiveContainer (no dev account needed).
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Add iOS platform (if missing) and sync
+        run: |
+          if [ ! -d ios ]; then npx cap add ios; fi
+          npx cap sync ios
+          # Older Capacitor templates use CocoaPods; Capacitor 8 defaults to
+          # Swift Package Manager, in which case there is no Podfile.
+          if [ -f ios/App/Podfile ]; then
+            cd ios/App && pod install
+          fi
+
+      - name: Install EV Calc app icon
+        run: |
+          rm -rf ios/App/App/Assets.xcassets/AppIcon.appiconset
+          cp -R assets/native-icons/ios/AppIcon.appiconset ios/App/App/Assets.xcassets/
+
+      - name: Add location usage description (temperature)
+        run: |
+          PLIST=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string 'EV Calc uses your location for outdoor temperature charging advice. It stays on this device.'" "$PLIST" 2>/dev/null || \
+          /usr/libexec/PlistBuddy -c "Set :NSLocationWhenInUseUsageDescription 'EV Calc uses your location for outdoor temperature charging advice. It stays on this device.'" "$PLIST"
+
+      - name: Build unsigned .app
+        run: |
+          xcodebuild -version
+          if [ -d ios/App/App.xcworkspace ]; then
+            PROJECT_ARGS="-workspace ios/App/App.xcworkspace"
+          else
+            PROJECT_ARGS="-project ios/App/App.xcodeproj"
+          fi
+          xcodebuild $PROJECT_ARGS \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO \
+            build
+
+      - name: Package unsigned .ipa
+        run: |
+          APP_PATH=$(find build -name "*.app" -path "*Release-iphoneos*" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "No .app found under build/"; find build -name "*.app"; exit 1
+          fi
+          echo "Packaging $APP_PATH"
+          rm -rf Payload ev-calc-v3.9.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r ev-calc-v3.9.ipa Payload
+          unzip -l ev-calc-v3.9.ipa | head -30
+          ls -lh ev-calc-v3.9.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ev-calc-v3.9-ipa
+          path: ev-calc-v3.9.ipa
+          if-no-files-found: error
