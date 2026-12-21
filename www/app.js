@@ -30,7 +30,10 @@
 
   var FIELDS = ['initialPct', 'targetPct', 'amps', 'volts', 'nominalKwh',
     'sohPct', 'efficiencyPct', 'capKw', 'consumption', 'consumptionUnit', 'planId', 'prepMinutes', 'language', 'carName',
-    'barColourMode', 'weatherPostcode'];
+    'carModel', 'providerId', 'customRateCents',
+    'barColourMode', 'weatherPostcode',
+    // v3.9: rotation + initial odometer (record only, unset default)
+    'rotationMode', 'initialOdometerKm', 'initialOdometerDate'];
   var VOLTAGE_PRESETS = [100, 110, 120, 208, 220, 230, 240];
 
   /* ---------- i18n: English (default) / Traditional Chinese ---------- */
@@ -40,6 +43,12 @@
       tabCalculator:'Calc', tabCharge:'Charge', tabHistory:'History', tabSettings:'Settings',
       cloneToCharge:'⧉ Use these values on Charge page',
       cloneDisabledHint:'Charging in progress — clone is disabled so it cannot overwrite the Charge page values mid-session. Finish or cancel the session to clone again.', custom:'Custom…',
+      carModel:'Car model',
+      carModelHint:'Picking a model fills in nominal battery capacity, AC charge limit and consumption below (and the car name). You can still tweak every value manually afterwards; Custom fills nothing.',
+      provider:'Electricity provider', providerSynergy:'Synergy',
+      providerCustom:'Custom flat rate', planCustom:'Custom flat rate',
+      customRate:'Custom flat rate (¢/kWh)',
+      providerHint:'Synergy (default) keeps the Home Plan / Midday Saver / EV Add On plans and rates. Custom charges one flat rate all day on Calc and Charge.',
       carName:'Car name (shown at top)', carTimers:'Car charge timers (Leaf ZE1 defaults)',
       carTimersHint:"Default windows for the car's two charge timers. Tick Timer 1 and/or Timer 2 per session on the Charge page (both can be on).",
       carTimer:'Car charge timers (Leaf ZE1)', timerOff:'Off', timerWindow:'Timer window (24h)',
@@ -59,7 +68,7 @@
       current:'Current (A)', voltage:'Voltage (V)', timeMode:'Time mode',
       startAt:'Start at', finishBy:'Finish by', startFinish:'Start + Finish', finishAt:'Finish at',
       endPct:'End charge %', pctGained:'Charge gained', fullAt:'Full (100%) at', idleLabel:'Idle (already full)', idleFor:'idle {time} (already full)', windowHint:'Fixed start and finish — end % is calculated for you.', date:'Date', hour:'Hour (24h)',
-      minute:'Minute', now:'Now', plan:'Synergy plan',
+      minute:'Minute', now:'Now', plan:'Electricity plan',
       prepReminder:'Preparation reminder (before start)',
       min5:'5 minutes before', min10:'10 minutes before', min15:'15 minutes before',
       advanced:'Advanced settings', language:'Language',
@@ -133,7 +142,7 @@
       start24:'Start (24h)', end24:'End (24h)',
       exportCsv:'⬇ Export CSV', importCsv:'⬆ Import CSV',
       clearHistory:'Clear all history', saveChanges:'💾 Save changes',
-      footer:'Cost is split across Synergy time bands (rates from 1 Jul 2026, inc. GST). Charging slows down near full (especially above 80%), so times are estimates.',
+      footer:'With Synergy, cost is split across its time bands (rates from 1 Jul 2026, inc. GST); a Custom provider uses your flat rate all day. Charging slows down near full (especially above 80%), so times are estimates.',
       selected:'Selected: {time} (24-hour)',
       start:'Start', finish:'Finish', duration:'Duration',
       energyBattery:'Energy into battery', usable:'usable capacity',
@@ -195,6 +204,22 @@
       calPctError:'Battery % must be 0–100.',
       calKmError:'Range left must be 0 or more, or leave it blank.',
       calKwhError:'Charger kWh must be 0 or more, or leave it blank.',
+      rotation:'Screen rotation', rotationAuto:'Auto (follow device)',
+      rotationPortrait:'Portrait', rotationLandscape:'Landscape',
+      rotationHint:'Auto keeps the current behaviour. Portrait/Landscape lock the app that way (Android app; in a browser only where the browser allows it).',
+      initialOdometer:'Initial odometer (km)',
+      initialOdometerDate:'Initial odometer date',
+      initialOdometerHint:'Record only — shown in the History odometer summary. It does not affect consumption, efficiency or SoH calculations. Leave blank if you do not want it. Use the dash/cluster reading.',
+      odometer:'Odometer', odometerOptional:'Odometer (km, optional)',
+      odometerError:'Odometer must be 0 or more, or leave it blank.',
+      odometerTitle:'Odometer summary', odoInitial:'Initial odometer',
+      odoLatest:'Latest odometer', odoTotal:'Total since initial',
+      odoDaysOwned:'Days owned', odoToToday:'to today',
+      odoNoneYet:'No odometer entry yet — add one in Finish review or History edit.',
+      odoUnset:'Set the initial odometer and date in Settings to see total km and days owned here.',
+      odoNegative:'⚠️ Latest odometer is below the initial odometer — check the readings.',
+      calLiveHint:'Date & time update live until you edit them. Editing stops the live update for this entry.',
+      calEffWarning:'⚠️ Efficiency ≈ {eff}% (over 100%) — you can still add this as a record, but Apply efficiency/SoH stays disabled and it does not feed SoH. Check start %, battery % and charger kWh.',
       calTimeError:'Enter a valid date and time (24h).'
     },
     zh: {
@@ -202,6 +227,12 @@
       tabCalculator:'Calc', tabCharge:'Charge', tabHistory:'歷史紀錄', tabSettings:'設定',
       cloneToCharge:'⧉ 用呢啲數去 Charge 頁',
       cloneDisabledHint:'充電進行中 — clone 已停用，避免覆寫 Charge 頁嘅數。完成或者取消今次充電之後先可以再 clone。', custom:'自訂…',
+      carModel:'車款',
+      carModelHint:'揀車款會自動填下面嘅電池標稱容量、AC 充電上限同耗電量（同車名）。之後每個數值都可以再人手改；揀 Custom 就唔會填任何嘢。',
+      provider:'電力供應商', providerSynergy:'Synergy',
+      providerCustom:'自訂劃一電價', planCustom:'自訂劃一電價',
+      customRate:'自訂劃一電價 (¢/kWh)',
+      providerHint:'Synergy（預設）保留 Home Plan / Midday Saver / EV Add On 計劃同電價。自訂就係 Calc 同 Charge 全日用一個劃一電價。',
       carName:'車名（顯示喺頂）', carTimers:'車充電 timer（Leaf ZE1 預設）',
       carTimersHint:'部車兩個充電 timer 嘅預設時段。每次充電喺 Charge 頁剔 Timer 1 同／或 Timer 2（兩個可以同時開）。',
       carTimer:'車充電 timer（Leaf ZE1）', timerOff:'Off（唔用）', timerWindow:'Timer 時段 (24h)',
@@ -221,7 +252,7 @@
       current:'電流 (A)', voltage:'電壓 (V)', timeMode:'時間模式',
       startAt:'開始時間', finishBy:'完成時間', startFinish:'開始 + 完成', finishAt:'完成時間',
       endPct:'完成電量 %', pctGained:'充咗', fullAt:'充滿 (100%) 時間', idleLabel:'閒置（已充滿）', idleFor:'閒置 {time}（已充滿）', windowHint:'開始同完成時間固定，完成 % 會自動計出嚟。', date:'日期', hour:'小時 (24h)',
-      minute:'分鐘', now:'而家', plan:'Synergy 電費計劃',
+      minute:'分鐘', now:'而家', plan:'電費計劃',
       prepReminder:'準備提醒（開始前）',
       min5:'5 分鐘前', min10:'10 分鐘前', min15:'15 分鐘前',
       advanced:'進階設定', language:'語言',
@@ -295,7 +326,7 @@
       start24:'開始 (24h)', end24:'完成 (24h)',
       exportCsv:'⬇ 匯出 CSV', importCsv:'⬆ 匯入 CSV',
       clearHistory:'清除所有歷史', saveChanges:'💾 儲存更改',
-      footer:'電費按 Synergy 時段分開計（2026 年 7 月 1 日起，連 GST）。接近充滿會自動減速（尤其過 80%），時間只作參考。',
+      footer:'用 Synergy 嗰陣電費按佢嘅時段分開計（2026 年 7 月 1 日起，連 GST）；自訂供應商就全日用你嘅劃一電價。接近充滿會自動減速（尤其過 80%），時間只作參考。',
       selected:'已揀：{time}（24 小時制）',
       start:'開始', finish:'完成', duration:'充電時間',
       energyBattery:'入電池電量', usable:'可用容量',
@@ -357,6 +388,22 @@
       calPctError:'電量 % 要係 0–100。',
       calKmError:'剩餘續航要係 0 或者以上，或者留空。',
       calKwhError:'充電器 kWh 要係 0 或者以上，或者留空。',
+      rotation:'螢幕旋轉', rotationAuto:'自動（跟裝置）',
+      rotationPortrait:'直向', rotationLandscape:'橫向',
+      rotationHint:'自動即係保持而家嘅行為。直向／橫向會鎖定 app 方向（Android app；瀏覽器版只喺瀏覽器容許時生效）。',
+      initialOdometer:'初始里數錶 (km)',
+      initialOdometerDate:'初始里數日期',
+      initialOdometerHint:'純記錄 — 會顯示喺歷史頁嘅里數總覽，唔會影響耗電量、效率或者 SoH 計算。唔想用可以留空。用返車錶（cluster）讀數。',
+      odometer:'里數錶', odometerOptional:'里數錶 (km，可選)',
+      odometerError:'里數錶要係 0 或者以上，或者留空。',
+      odometerTitle:'里數總覽', odoInitial:'初始里數',
+      odoLatest:'最新里數', odoTotal:'由初始起總共',
+      odoDaysOwned:'持有日數', odoToToday:'計到今日',
+      odoNoneYet:'未有里數紀錄 — 喺完成確認或者編輯歷史紀錄嗰陣入。',
+      odoUnset:'喺設定入返初始里數同日期，呢度就會顯示總公里同持有日數。',
+      odoNegative:'⚠️ 最新里數低過初始里數 — check 返啲讀數。',
+      calLiveHint:'日期同時間會即時更新，你一改就會停，唔再自動跟。',
+      calEffWarning:'⚠️ 效率 ≈ {eff}%（過 100%）— 照可以新增做紀錄，但 Apply 效率／SoH 會停用，亦唔會入 SoH 計算。Check 返開始 %、電量 % 同充電器 kWh。',
       calTimeError:'入返有效日期同時間 (24h)。'
     },
     ja: {
@@ -364,6 +411,12 @@
       tabCalculator:'Calc', tabCharge:'Charge', tabHistory:'履歴', tabSettings:'設定',
       cloneToCharge:'⧉ この値を Charge ページへ',
       cloneDisabledHint:'充電中です — セッション中に Charge ページの値を上書きしないよう、コピーは無効になっています。終了またはキャンセル後に使えます。', custom:'カスタム…',
+      carModel:'車種',
+      carModelHint:'車種を選ぶと、下のバッテリー公称容量・AC充電上限・電費（と車名）が自動入力されます。その後も各値は手動で調整できます。Custom は何も入力しません。',
+      provider:'電力会社', providerSynergy:'Synergy',
+      providerCustom:'カスタム定額料金', planCustom:'カスタム定額料金',
+      customRate:'カスタム定額料金 (¢/kWh)',
+      providerHint:'Synergy（既定）では Home Plan / Midday Saver / EV Add On のプランと料金をそのまま使います。カスタムでは Calc と Charge で一日中ひとつの定額料金を使います。',
       carName:'車名（上部に表示）', carTimers:'車の充電タイマー（Leaf ZE1 既定）',
       carTimersHint:'車の2つの充電タイマーの既定時間帯。Charge ページで Timer 1 と Timer 2 のどちらか／両方にチェックしてください（両方同時も可）。',
       carTimer:'車の充電タイマー（Leaf ZE1）', timerOff:'Off', timerWindow:'タイマー時間帯 (24h)',
@@ -383,7 +436,7 @@
       current:'電流 (A)', voltage:'電圧 (V)', timeMode:'時間モード',
       startAt:'開始時刻', finishBy:'終了時刻', startFinish:'開始 + 終了', finishAt:'終了時刻',
       endPct:'終了時の充電 %', pctGained:'増えた充電', fullAt:'満充電 (100%) 時刻', idleLabel:'待機（満充電済み）', idleFor:'待機 {time}（満充電済み）', windowHint:'開始と終了を固定し、終了 % を計算します。', date:'日付', hour:'時 (24h)',
-      minute:'分', now:'今', plan:'Synergy プラン',
+      minute:'分', now:'今', plan:'電気プラン',
       prepReminder:'準備リマインダー（開始前）',
       min5:'5分前', min10:'10分前', min15:'15分前',
       advanced:'詳細設定', language:'言語',
@@ -457,7 +510,7 @@
       start24:'開始 (24h)', end24:'終了 (24h)',
       exportCsv:'⬇ CSV を書き出す', importCsv:'⬆ CSV を読み込む',
       clearHistory:'履歴をすべて削除', saveChanges:'💾 変更を保存',
-      footer:'料金は Synergy の時間帯ごとに分けて計算します（2026年7月1日から、GST込み）。満充電近くでは充電が遅くなるため（特に80%以上）、時間は目安です。',
+      footer:'Synergy では料金を時間帯ごとに分けて計算します（2026年7月1日から、GST込み）。カスタム電力会社では一日中定額料金を使います。満充電近くでは充電が遅くなるため（特に80%以上）、時間は目安です。',
       selected:'選択中：{time}（24時間制）',
       start:'開始', finish:'終了', duration:'充電時間',
       energyBattery:'バッテリーへの電力量', usable:'使用可能容量',
@@ -519,6 +572,22 @@
       calPctError:'バッテリー % は 0–100 にしてください。',
       calKmError:'残り航続距離は 0 以上か、空欄にしてください。',
       calKwhError:'充電器 kWh は 0 以上か、空欄にしてください。',
+      rotation:'画面の回転', rotationAuto:'自動（端末に従う）',
+      rotationPortrait:'縦向き', rotationLandscape:'横向き',
+      rotationHint:'自動は現在の動作のままです。縦向き／横向きはアプリをその向きに固定します（Androidアプリ。ブラウザでは許可される場合のみ）。',
+      initialOdometer:'初期オドメーター (km)',
+      initialOdometerDate:'初期オドメーターの日付',
+      initialOdometerHint:'記録のみ — 履歴のオドメーター概要に表示されます。電費・効率・SoH の計算には影響しません。不要なら空欄のままにしてください。メーター（クラスター）の値を入れてください。',
+      odometer:'オドメーター', odometerOptional:'オドメーター (km、任意)',
+      odometerError:'オドメーターは 0 以上か、空欄にしてください。',
+      odometerTitle:'オドメーター概要', odoInitial:'初期オドメーター',
+      odoLatest:'最新オドメーター', odoTotal:'初期からの合計',
+      odoDaysOwned:'所有日数', odoToToday:'今日まで',
+      odoNoneYet:'オドメーター記録はまだありません。終了確認または履歴編集で入力してください。',
+      odoUnset:'設定で初期オドメーターと日付を入れると、ここに合計kmと所有日数が表示されます。',
+      odoNegative:'⚠️ 最新オドメーターが初期値より小さいです。値を確認してください。',
+      calLiveHint:'日付と時刻は、編集するまでリアルタイムで更新されます。編集するとこの記録では自動更新が止まります。',
+      calEffWarning:'⚠️ 効率 ≈ {eff}%（100%超）— 記録として追加できますが、効率／SoH の Apply は無効のままで、SoH 計算にも入りません。開始 %、バッテリー %、充電器 kWh を確認してください。',
       calTimeError:'有効な日付と時刻 (24h) を入力してください。'
     }
   };
@@ -641,6 +710,151 @@
       sohEstimatePct: soh, currentSohPct: Number($('sohPct').value) });
   }
 
+  /* ---------- v3.8 car model + electricity provider ----------
+     Settings selection only: picking a car model auto-fills
+     nominal/cap/consumption/car name once, then every value stays
+     manually editable (tweaks do not change the selection).
+     Provider: Synergy (default, plans/rates unchanged) or Custom
+     flat rate, which locks the Calc/Charge plan selects to the
+     custom plan priced at the Settings rate. Loading settings
+     NEVER auto-fills, so existing Leaf values/data are preserved
+     exactly; a pre-v3.8 save whose values differ from the Leaf
+     defaults is inferred as Custom instead of being overwritten. */
+  // Remembered per page so toggling provider Custom -> Synergy
+  // restores each page's own Synergy plan.
+  var lastSynergyPlans = { planId: 'ev', cPlanId: 'ev' };
+  function populateCarModels() {
+    var sel = $('carModel');
+    if (!sel || sel.options.length) return;
+    window.EVCalc.CAR_MODELS.forEach(function (m) {
+      var o = document.createElement('option');
+      o.value = m.id;
+      o.textContent = m.id === 'custom' ? m.name
+        : m.name + ' · ' + m.nominalKwh + ' kWh · AC ' + m.capKw + ' kW';
+      sel.appendChild(o);
+    });
+  }
+  function providerId() {
+    var el = $('providerId');
+    return el && el.value === 'custom' ? 'custom' : 'synergy';
+  }
+  function customRateCents() {
+    var el = $('customRateCents');
+    return el ? Number(el.value) : NaN;
+  }
+  /* Rate snapshot for a plan: session/record rate wins, else the
+     current Settings rate. Undefined for Synergy plans. */
+  function rateFor(planId, snapshot) {
+    if (planId !== 'custom') return undefined;
+    var r = Number(snapshot);
+    return r > 0 && isFinite(r) ? r : customRateCents();
+  }
+  function syncProviderUI() {
+    var custom = providerId() === 'custom';
+    var field = $('customRateField');
+    if (field) field.hidden = !custom;
+    ['planId', 'cPlanId'].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      // A running session keeps its snapshot plan; never unlock or
+      // rewrite the Charge select mid-session.
+      if (id === 'cPlanId' && activeSession()) return;
+      if (custom) {
+        if (el.value && el.value !== 'custom') {
+          lastSynergyPlans[id] = el.value;
+        }
+        el.value = 'custom';
+        el.disabled = true;
+      } else {
+        el.disabled = false;
+        if (el.value === 'custom' || !el.value) {
+          var remembered = lastSynergyPlans[id];
+          el.value = window.EVCalc.PLANS[remembered] &&
+            remembered !== 'custom' ? remembered : 'ev';
+        } else {
+          lastSynergyPlans[id] = el.value;
+        }
+      }
+    });
+    updateHeader();
+  }
+  function applyCarModel() {
+    var m = window.EVCalc.carModelById($('carModel').value);
+    if (!m || m.id === 'custom') return; // Custom fills nothing
+    $('nominalKwh').value = m.nominalKwh;
+    $('capKw').value = m.capKw;
+    $('consumption').value = consumptionUnit() === 'kmkwh'
+      ? Math.round((100 / m.consumptionKwhPer100km) * 100) / 100
+      : m.consumptionKwhPer100km;
+    $('carName').value = m.carName || m.name;
+  }
+
+  /* ---------- v3.9 screen rotation + initial odometer ----------
+     Rotation: Portrait / Landscape / Auto (default Auto = no
+     behaviour change). Android app uses the in-project native
+     ScreenOrientation plugin (setRequestedOrientation); web uses
+     screen.orientation.lock/unlock where the browser allows it,
+     graceful no-op otherwise (incl. iOS/LiveContainer). Applied on
+     app start and on change. Initial odometer is record only. */
+  function rotationMode() {
+    var el = $('rotationMode');
+    return el && (el.value === 'portrait' || el.value === 'landscape')
+      ? el.value : 'auto';
+  }
+  var orientationPlugin = null;
+  function applyRotation() {
+    var mode = rotationMode();
+    var core = window.capacitorExports || {};
+    var cap = core.Capacitor || window.Capacitor;
+    var platform = cap && cap.getPlatform ? cap.getPlatform() : 'web';
+    if (platform === 'android') {
+      try {
+        if (!orientationPlugin) {
+          orientationPlugin = (cap.Plugins &&
+            cap.Plugins.ScreenOrientation) ||
+            (typeof core.registerPlugin === 'function'
+              ? core.registerPlugin('ScreenOrientation') : null);
+        }
+        if (orientationPlugin && orientationPlugin.setOrientation) {
+          var p = orientationPlugin.setOrientation({ mode: mode });
+          if (p && p.catch) p.catch(function () { /* non-fatal */ });
+          return;
+        }
+      } catch (e) { /* fall through to web API */ }
+    }
+    try {
+      var so = window.screen && window.screen.orientation;
+      if (!so) return;
+      if (mode === 'auto') {
+        if (so.unlock) so.unlock();
+      } else if (so.lock) {
+        var lp = so.lock(mode);
+        if (lp && lp.catch) lp.catch(function () { /* not allowed */ });
+      }
+    } catch (e) { /* browser refused — non-fatal */ }
+  }
+  /* Settings initial odometer as {km, dateMs}; NaN when unset so
+     odometerSummary reports 'unset' instead of inventing numbers. */
+  function initialOdometer() {
+    var kmEl = $('initialOdometerKm');
+    var dateEl = $('initialOdometerDate');
+    var kmRaw = kmEl ? String(kmEl.value || '').trim() : '';
+    var parts = dateEl ? String(dateEl.value || '').split('-') : [];
+    var dateMs = NaN;
+    if (parts.length === 3) {
+      var d = new Date(Number(parts[0]), Number(parts[1]) - 1,
+        Number(parts[2]));
+      if (d.getFullYear() === Number(parts[0]) &&
+          d.getMonth() === Number(parts[1]) - 1 &&
+          d.getDate() === Number(parts[2])) dateMs = d.getTime();
+    }
+    return { km: kmRaw === '' ? NaN : Number(kmRaw), dateMs: dateMs };
+  }
+  function fmtKm(km) {
+    return Number(km).toLocaleString('en-AU',
+      { maximumFractionDigits: 1 }) + ' km';
+  }
+
   function loadSettings() {
     var saved = {};
     try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (e) { saved = {}; }
@@ -651,9 +865,46 @@
       capKw: d.capKw, consumption: d.consumptionKwhPer100km,
       planId: d.planId, prepMinutes: d.prepMinutes, language: 'en',
       consumptionUnit: 'kwh100', carName: 'Nissan Leaf ZE1',
-      barColourMode: 'hybrid', weatherPostcode: '6000'
+      carModel: d.carModel, providerId: d.providerId,
+      customRateCents: d.customRateCents,
+      barColourMode: 'hybrid', weatherPostcode: '6000',
+      // v3.9: rotation defaults to Auto (no behaviour change);
+      // initial odometer unset by default (no invented value).
+      rotationMode: 'auto', initialOdometerKm: '',
+      initialOdometerDate: ''
     };
     Object.assign(values, saved.values || {});
+    populateCarModels();
+    // v3.8 upgrade inference (no auto-fill, data preserved): a
+    // pre-v3.8 save has no carModel; if its values are not the
+    // Leaf ZE1 defaults it is a tweaked/other car -> Custom.
+    if (!(saved.values && saved.values.carModel)) {
+      var leaf = window.EVCalc.carModelById('leaf-ze1-40');
+      var isLeaf = Number(values.nominalKwh) === leaf.nominalKwh &&
+        Number(values.capKw) === leaf.capKw &&
+        Number(values.consumption) === leaf.consumptionKwhPer100km &&
+        (values.carName === 'Nissan Leaf ZE1' ||
+         values.carName === leaf.name);
+      values.carModel = isLeaf ? 'leaf-ze1-40' : 'custom';
+    }
+    if (!window.EVCalc.carModelById(values.carModel)) {
+      values.carModel = 'custom';
+    }
+    if (values.providerId !== 'custom') values.providerId = 'synergy';
+    if (values.rotationMode !== 'portrait' &&
+        values.rotationMode !== 'landscape') {
+      values.rotationMode = 'auto';
+    }
+    if (values.planId === 'custom') values.providerId = 'custom';
+    ['planId', 'cPlanId'].forEach(function (id) {
+      var remembered = saved.lastSynergyPlans &&
+        saved.lastSynergyPlans[id];
+      lastSynergyPlans[id] = remembered &&
+        window.EVCalc.PLANS[remembered] && remembered !== 'custom'
+        ? remembered
+        : (values.planId !== 'custom' &&
+           window.EVCalc.PLANS[values.planId] ? values.planId : 'ev');
+    });
     FIELDS.forEach(function (f) { $(f).value = values[f]; });
     if (consumptionUnit() === 'kmkwh') {
       var internal = Number(values.consumption);
@@ -734,7 +985,8 @@
           t2End: $('t2EndHour').value + ':' + $('t2EndMinute').value
         },
         calcTimers: calcTimerState(),
-        timerBehaviour: timerBehaviourOf('calc')
+        timerBehaviour: timerBehaviourOf('calc'),
+        lastSynergyPlans: lastSynergyPlans
       }));
     } catch (e) { /* private mode etc. — non-fatal */ }
   }
@@ -756,6 +1008,8 @@
       capKw: Number($('capKw').value),
       consumptionKwhPer100km: consumptionInternal(),
       planId: $('planId').value,
+      providerId: providerId(),
+      customRateCents: customRateCents(),
       mode: currentMode(),
       timeMs: getTimeMs(),
       finishMs: getFinishMs(),
@@ -764,18 +1018,28 @@
     };
   }
 
-  /* v3.2 dynamic header: car name + nominal capacity + selected plan.
-     Future car-model / electricity-provider selection feeds these same
-     three slots; nothing here is hardcoded to the Leaf or Synergy. */
+  /* Dynamic header: car name + nominal capacity + provider/plan.
+     v3.8: fed by the Settings car-model and electricity-provider
+     selection (car name/capacity slots, Synergy plan name, or the
+     Custom flat rate). Defaults read exactly as before:
+     "Nissan Leaf ZE1 · 40 kWh · Synergy EV Add On". */
   function updateHeader() {
     var el = $('sub');
     if (!el) return;
     var car = ($('carName') && $('carName').value.trim()) || 'EV';
     var cap = Number($('nominalKwh').value);
-    var plan = window.EVCalc.PLANS[$('planId').value];
-    var provider = 'Synergy';
-    el.textContent = car + (isFinite(cap) && cap > 0 ? ' · ' + cap + ' kWh' : '') +
-      (plan ? ' · ' + provider + ' ' + plan.name : '');
+    var planId = $('planId') ? $('planId').value : '';
+    var plan = window.EVCalc.planFor(planId, customRateCents());
+    var tail = '';
+    if (providerId() === 'custom' || planId === 'custom') {
+      var rate = customRateCents();
+      tail = ' · ' + t('planCustom') +
+        (isFinite(rate) && rate > 0 ? ' ' + rate.toFixed(2) + '¢/kWh' : '');
+    } else if (plan) {
+      tail = ' · Synergy ' + plan.name;
+    }
+    el.textContent = car +
+      (isFinite(cap) && cap > 0 ? ' · ' + cap + ' kWh' : '') + tail;
   }
 
   /* v3.2 voltage dropdown + Custom manual entry. The numeric input
@@ -822,6 +1086,8 @@
       capKw: Number($('capKw').value),
       consumptionKwhPer100km: consumptionInternal(),
       planId: $('cPlanId').value,
+      providerId: providerId(),
+      customRateCents: customRateCents(),
       mode: chargeMode(),
       timeMs: getChargeTimeMs(),
       carTimers: enabledTimersOf('charge'),
@@ -1301,7 +1567,8 @@
       var overtime = window.EVCalc.overtimeCost(r.inputs.planId,
         r.endMs, overtimeNow, r.wallPowerKw, timers, behaviour,
         session ? sessionPauseIntervals(session) : [],
-        session ? sessionPausedSince(session) : null);
+        session ? sessionPausedSince(session) : null,
+        rateFor(r.inputs.planId, r.inputs.customRateCents));
       var totalDollars = r.cost.totalDollars +
         (overtime ? overtime.costDollars : 0);
       $('chargeResult').innerHTML =
@@ -1460,7 +1727,8 @@
           });
         });
         overtimeSegs = EVCalc.costForIntervals(
-          r.inputs.planId, otIvs, r.wallPowerKw, otPaused).segments || [];
+          r.inputs.planId, otIvs, r.wallPowerKw, otPaused,
+          rateFor(r.inputs.planId, r.inputs.customRateCents)).segments || [];
       } catch (e) { overtimeSegs = []; }
       bars += overtimeSegs.map(function (seg) { return segHtml(seg, true); }).join('');
     }
@@ -1734,6 +2002,7 @@
   }
 
   function render() {
+    syncProviderUI();
     saveSettings();
     syncPctSliders();
     // Highlight the amp preset matching the current (possibly manual) value.
@@ -1777,7 +2046,8 @@
       // v3.1: overtime past planned finish counts into the total.
       var overtime = r.noOvertime ? null
         : window.EVCalc.overtimeCost(r.inputs.planId,
-          r.endMs, Date.now(), r.wallPowerKw, r.carTimers, r.timerBehaviour);
+          r.endMs, Date.now(), r.wallPowerKw, r.carTimers, r.timerBehaviour,
+          [], null, r.inputs.customRateCents);
       errEl.hidden = true;
       var calcWarn = timerWarningText(r, r.carTimers, r.timerBehaviour);
       $('calcTimerWarning').hidden = !calcWarn;
@@ -1867,6 +2137,7 @@
       cheapestEl.innerHTML = '';
     }
     syncInitialLabels();
+    updateCalEffWarning();
     renderCharge();
   }
 
@@ -2103,7 +2374,9 @@
     if (!session) { box.hidden = true; return; }
     box.hidden = false;
     var live = window.EVCalc.liveSoFar({
-      planId: session.planId, startMs: session.startMs, nowMs: nowMs,
+      planId: session.planId,
+      customRateCents: rateFor(session.planId, session.customRateCents),
+      startMs: session.startMs, nowMs: nowMs,
       wallPowerKw: sessionWallPowerKw(session),
       efficiencyPct: session.efficiencyPct,
       carTimers: storedCarTimers(session) || [],
@@ -2219,7 +2492,9 @@
     }).reduce(function (a, iv) { return a + (iv.endMs - iv.startMs); }, 0);
     var consumption = consumptionInternal();
     return {
-      inputs: { planId: session.planId, initialPct: session.initialPct,
+      inputs: { planId: session.planId,
+        customRateCents: rateFor(session.planId, session.customRateCents),
+        initialPct: session.initialPct,
         targetPct: targetPct,
         consumptionKwhPer100km: isFinite(consumption) ? consumption : 15 },
       effectiveKwh: usableKwh,
@@ -2234,7 +2509,8 @@
       startMs: session.startMs,
       endMs: finishMs,
       cost: window.EVCalc.costForIntervals(session.planId,
-        charging, wallPowerKw, pausedSegs),
+        charging, wallPowerKw, pausedSegs,
+        rateFor(session.planId, session.customRateCents)),
       carTimers: timers,
       timerBehaviour: behaviour,
       chargingIntervals: charging,
@@ -2380,6 +2656,12 @@
       // Restore behaviour-radio disabled state (off when no timer on)
       // and review-save state that the blanket unlock may have cleared.
       syncTimerUI('charge');
+      // v3.8: blanket unlock must not unlock the plan select while
+      // the Custom provider locks it to the flat rate.
+      if (providerId() === 'custom' && $('cPlanId')) {
+        $('cPlanId').value = 'custom';
+        $('cPlanId').disabled = true;
+      }
       if (finishReviewOpen) renderFinishReview();
     }
   }
@@ -2925,6 +3207,9 @@
       amps: Number($('cAmps').value),
       volts: Number($('cVolts').value),
       planId: $('cPlanId').value,
+      providerId: providerId(),
+      customRateCents: $('cPlanId').value === 'custom'
+        ? customRateCents() : null,
       prepMinutes: Number($('cPrepMinutes').value) || 10,
       initialPct: Number($('cInitialPct').value),
       targetPct: Number($('cTargetPct').value),
@@ -2960,7 +3245,9 @@
       var efficiencyPct = Number($('efficiencyPct').value);
       if (!(amps > 0) || !(volts > 0) || !(capKw > 0) ||
           !(efficiencyPct > 0 && efficiencyPct <= 100) ||
-          !window.EVCalc.PLANS[$('cPlanId').value]) {
+          !window.EVCalc.PLANS[$('cPlanId').value] ||
+          ($('cPlanId').value === 'custom' &&
+            !(customRateCents() > 0))) {
         $('chargeStatus').textContent =
           '⚠️ Check amps, volts, plan and advanced settings before starting.';
         return;
@@ -3040,6 +3327,7 @@
     var lcd = lastLcdReading(session);
     $('reviewChargerKwh').value = lcd === null ? '' : lcd;
     $('reviewRangeLeftKm').value = '';
+    $('reviewOdometerKm').value = '';
     $('reviewEcoMode').value = lastEcoMode();
     updateChargeButton();
     renderFinishReview();
@@ -3068,6 +3356,8 @@
     var chargerKwh = lcdRaw === '' ? null : Number(lcdRaw);
     var rangeRaw = $('reviewRangeLeftKm').value.trim();
     var rangeLeftKm = rangeRaw === '' ? null : Number(rangeRaw);
+    var odoRaw = $('reviewOdometerKm').value.trim();
+    var odometerKm = odoRaw === '' ? null : Number(odoRaw);
     var errors = [];
     if (!isFinite(endMs)) errors.push('Enter a valid actual end date/time.');
     else if (endMs <= session.startMs) errors.push('Actual end time must be after the charge start (' + fmtTime(session.startMs) + ').');
@@ -3087,6 +3377,9 @@
     }
     if (rangeLeftKm !== null && (!isFinite(rangeLeftKm) || rangeLeftKm < 0)) {
       errors.push('Range left must be 0 or more, or leave it blank.');
+    }
+    if (odometerKm !== null && (!isFinite(odometerKm) || odometerKm < 0)) {
+      errors.push(t('odometerError'));
     }
     if (errors.length) return { errors: errors };
     var durationHours = (endMs - session.startMs) / 3600000;
@@ -3118,7 +3411,8 @@
         fromMs: session.startMs, toMs: endMs,
         pauseIntervals: sessionPauseIntervals(session),
         pausedSinceMs: sessionPausedSince(session)
-      }), effectivePowerKw, []);
+      }), effectivePowerKw, [],
+      rateFor(session.planId, session.customRateCents));
     var milestones = sessionMilestones(session).slice();
     var lastMs = milestones.length ? milestones[milestones.length - 1] : null;
     if (!lastMs || lastMs.pct !== finalPct || lastMs.atMs !== endMs ||
@@ -3134,7 +3428,7 @@
       errors: [], endMs: endMs, finalPct: finalPct, chargerKwh: chargerKwh,
       pausedMs: pausedMs, pauseIntervals: pauseIntervals,
       chargingMs: chargingMs,
-      rangeLeftKm: rangeLeftKm,
+      rangeLeftKm: rangeLeftKm, odometerKm: odometerKm,
       ecoMode: $('reviewEcoMode').value === 'eco' ? 'eco' : 'non',
       durationHours: durationHours, wallKwh: wallKwh, batteryKwh: batteryKwh,
       cost: cost, milestones: milestones, calibration: calibration
@@ -3163,6 +3457,7 @@
           fmtDuration(v.pausedMs / 3600000) + '</b></div>' : '') +
       '<div class="kv"><span>' + t('chargeLevel') + '</span><b>' + fmtPct(session.initialPct) + '% → ' + fmtPct(v.finalPct) + '%</b></div>' +
       (v.rangeLeftKm !== null ? '<div class="kv"><span>' + t('rangeLeftLabel') + '</span><b>' + v.rangeLeftKm + ' km</b></div>' : '') +
+      (v.odometerKm !== null ? '<div class="kv"><span>' + t('odometer') + '</span><b>' + fmtKm(v.odometerKm) + '</b></div>' : '') +
       '<div class="kv"><span>' + t('wallEnergy') + (v.chargerKwh !== null ? ' (charger LCD)' : ' (estimated)') + '</span><b>' + v.wallKwh.toFixed(2) + ' kWh</b></div>' +
       '<div class="kv"><span>' + t('intoBattery') + '</span><b>' + v.batteryKwh.toFixed(2) + ' kWh</b></div>' +
       '<div class="kv"><span>' + t('price') + (plan ? ' (' + plan.name + ')' : '') + '</span><b>' + fmtMoney(v.cost.totalDollars) + '</b></div>' +
@@ -3187,6 +3482,8 @@
       amps: session.amps,
       volts: session.volts,
       planId: session.planId,
+      customRateCents: session.planId === 'custom'
+        ? rateFor(session.planId, session.customRateCents) : null,
       initialPct: session.initialPct,
       targetPct: isFinite(session.targetPct) ? session.targetPct : null,
       finalPct: v.finalPct,
@@ -3197,6 +3494,7 @@
       calibratedEfficiencyPct: v.calibration ? v.calibration.efficiencyPct : null,
       calibratedSohPct: v.calibration ? v.calibration.sohEstimatePct : null,
       rangeLeftKm: v.rangeLeftKm,
+      odometerKm: v.odometerKm,
       ecoMode: v.ecoMode,
       carTimers: storedCarTimers(session) || [],
       carTimer: (storedCarTimers(session) || [])[0] || null,
@@ -3266,31 +3564,34 @@
     return Math.max(0, Math.min(stored, to - from));
   }
 
-  /* Monthly totals grouped by the local month the session started in,
-     newest month first. */
-  function monthlyTotals(history) {
-    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    var byKey = {};
-    history.forEach(function (r) {
-      var d = new Date(r.startMs);
-      var key = d.getFullYear() + '-' + pad(d.getMonth() + 1);
-      if (!byKey[key]) {
-        byKey[key] = {
-          key: key,
-          label: months[d.getMonth()] + ' ' + d.getFullYear(),
-          sessions: 0, wallKwh: 0, costDollars: 0
-        };
-      }
-      byKey[key].sessions += 1;
-      byKey[key].wallKwh += r.wallKwh || 0;
-      byKey[key].costDollars += r.costDollars || 0;
-    });
-    return Object.keys(byKey).sort().reverse().map(function (key) {
-      return byKey[key];
-    });
-  }
-
+  // v3.9: Monthly totals commented out at ken's request — the
+  // Year > Month > Week grouping already covers it. Kept
+  // in code, not deleted, in case he wants it back.
+  //   /* Monthly totals grouped by the local month the session started in,
+  //      newest month first. */
+  //   function monthlyTotals(history) {
+  //     var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  //       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  //     var byKey = {};
+  //     history.forEach(function (r) {
+  //       var d = new Date(r.startMs);
+  //       var key = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+  //       if (!byKey[key]) {
+  //         byKey[key] = {
+  //           key: key,
+  //           label: months[d.getMonth()] + ' ' + d.getFullYear(),
+  //           sessions: 0, wallKwh: 0, costDollars: 0
+  //         };
+  //       }
+  //       byKey[key].sessions += 1;
+  //       byKey[key].wallKwh += r.wallKwh || 0;
+  //       byKey[key].costDollars += r.costDollars || 0;
+  //     });
+  //     return Object.keys(byKey).sort().reverse().map(function (key) {
+  //       return byKey[key];
+  //     });
+  //   }
+  //
   function csvField(value) {
     var s = String(value === undefined || value === null ? '' : value);
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -3298,7 +3599,7 @@
 
   function historyCsv(history) {
     var lines = ['date,start,end,duration_hours,amps,volts,' +
-      'wall_kwh,battery_kwh,charger_kwh,range_left_km,plan,price,car_timer,car_timer_behaviour,eco_mode,paused_minutes'];
+      'wall_kwh,battery_kwh,charger_kwh,range_left_km,plan,price,car_timer,car_timer_behaviour,eco_mode,paused_minutes,odometer_km'];
     history.forEach(function (r) {
       var d = new Date(r.startMs);
       var plan = window.EVCalc.PLANS[r.planId];
@@ -3322,7 +3623,9 @@
           return tm.label + ': ' + tm.behaviour;
         }).join('; '),
         r.ecoMode === 'eco' || r.ecoMode === 'non' ? r.ecoMode : '',
-        (recordPausedMs(r) / 60000).toFixed(2)
+        (recordPausedMs(r) / 60000).toFixed(2),
+        isFinite(r.odometerKm) && r.odometerKm !== null
+          ? Number(r.odometerKm) : ''
       ].map(csvField).join(','));
     });
     return lines.join('\r\n') + '\r\n';
@@ -3460,6 +3763,9 @@
       (r.ecoMode === 'eco' || r.ecoMode === 'non'
         ? '<div class="kv"><span>' + t('driveMode') + '</span><b>' +
           (r.ecoMode === 'eco' ? t('modeEco') : t('modeNonEco')) + '</b></div>' : '') +
+      (isFinite(r.odometerKm) && r.odometerKm !== null
+        ? '<div class="kv"><span>' + t('odometer') + '</span><b>' +
+          fmtKm(r.odometerKm) + '</b></div>' : '') +
       '<div class="kv"><span>' + t('current') + '</span><b>' + r.amps + 'A × ' + r.volts + 'V</b></div>' +
       ((storedCarTimers(r) || []).length
         ? '<div class="kv"><span>' + t('carTimer') + '</span><b>' +
@@ -3569,6 +3875,8 @@
       isFinite(r.chargerKwh) && r.chargerKwh !== null ? r.chargerKwh : '';
     $('editRangeLeftKm').value =
       isFinite(r.rangeLeftKm) && r.rangeLeftKm !== null ? r.rangeLeftKm : '';
+    $('editOdometerKm').value =
+      isFinite(r.odometerKm) && r.odometerKm !== null ? r.odometerKm : '';
     $('editPlanId').value = window.EVCalc.PLANS[r.planId] ? r.planId : 'ev';
     $('editEcoMode').value = r.ecoMode === 'eco' || r.ecoMode === 'non' ? r.ecoMode : '';
     $('historyEdit').hidden = false;
@@ -3594,12 +3902,14 @@
     var chargerKwh = lcdRaw === '' ? null : Number(lcdRaw);
     var rangeRaw = $('editRangeLeftKm').value.trim();
     var rangeLeftKm = rangeRaw === '' ? null : Number(rangeRaw);
+    var odoRaw = $('editOdometerKm').value.trim();
+    var odometerKm = odoRaw === '' ? null : Number(odoRaw);
     var planId = $('editPlanId').value;
     var errors = [];
     if (!isFinite(startMs) || !isFinite(endMs)) errors.push('Enter valid start and end date/times.');
     else if (endMs <= startMs) errors.push('End time must be after start time.');
     if (!(amps > 0) || !(volts > 0)) errors.push('Amps and volts must be more than 0.');
-    if (!window.EVCalc.PLANS[planId]) errors.push('Choose a Synergy plan.');
+    if (!window.EVCalc.PLANS[planId]) errors.push('Choose an electricity plan.');
     if (initialPct !== null && (!isFinite(initialPct) || initialPct < 0 || initialPct > 100)) {
       errors.push('Initial charge % must be 0–100, or leave it blank.');
     }
@@ -3615,6 +3925,9 @@
     }
     if (rangeLeftKm !== null && (!isFinite(rangeLeftKm) || rangeLeftKm < 0)) {
       errors.push('Range left must be 0 or more, or leave it blank.');
+    }
+    if (odometerKm !== null && (!isFinite(odometerKm) || odometerKm < 0)) {
+      errors.push(t('odometerError'));
     }
     if (errors.length) return { errors: errors };
     var durationHours = (endMs - startMs) / 3600000;
@@ -3646,15 +3959,18 @@
         carTimers: editTimers, timerBehaviour: editBehaviour,
         fromMs: startMs, toMs: endMs,
         pauseIntervals: editPauses, pausedSinceMs: null
-      }), effectivePowerKw, []);
+      }), effectivePowerKw, [], rateFor(planId, r.customRateCents));
     return {
       errors: [], startMs: startMs, endMs: endMs, amps: amps, volts: volts,
       pausedMs: pausedMs, pauseIntervals: editPauses,
       initialPct: initialPct, finalPct: finalPct, chargerKwh: chargerKwh,
-      rangeLeftKm: rangeLeftKm,
+      rangeLeftKm: rangeLeftKm, odometerKm: odometerKm,
       ecoMode: $('editEcoMode').value === 'eco' ? 'eco' :
         ($('editEcoMode').value === 'non' ? 'non' : null),
-      planId: planId, durationHours: durationHours, wallKwh: wallKwh,
+      planId: planId,
+      customRateCents: planId === 'custom'
+        ? rateFor(planId, r.customRateCents) : null,
+      durationHours: durationHours, wallKwh: wallKwh,
       batteryKwh: batteryKwh, cost: cost
     };
   }
@@ -3695,9 +4011,11 @@
     if (v.errors.length) { renderHistoryEdit(); return; }
     var updated = Object.assign({}, r, {
       startMs: v.startMs, endMs: v.endMs, amps: v.amps, volts: v.volts,
-      planId: v.planId, initialPct: v.initialPct, finalPct: v.finalPct,
+      planId: v.planId, customRateCents: v.customRateCents,
+      initialPct: v.initialPct, finalPct: v.finalPct,
       pausedMs: v.pausedMs, pauseIntervals: v.pauseIntervals,
-      chargerKwh: v.chargerKwh, rangeLeftKm: v.rangeLeftKm, ecoMode: v.ecoMode, wallKwh: v.wallKwh,
+      chargerKwh: v.chargerKwh, rangeLeftKm: v.rangeLeftKm,
+      odometerKm: v.odometerKm, ecoMode: v.ecoMode, wallKwh: v.wallKwh,
       batteryKwh: v.batteryKwh, costDollars: v.cost.totalDollars
     });
     saveJson(HISTORY_KEY, historyRecords().map(function (x) {
@@ -3711,16 +4029,49 @@
       ' kWh (wall), ' + fmtMoney(updated.costDollars) + '.';
   }
 
+  /* v3.9 History-top odometer summary (record only). Unset initial
+     odometer shows a prompt, never fake numbers; with no later
+     reading yet, days owned counts to today and says so. */
+  function renderHistoryOdometer(history) {
+    var el = $('historyOdometer');
+    if (!el) return;
+    var sum = window.EVCalc.odometerSummary(
+      initialOdometer(), history, Date.now());
+    if (!sum.ok) {
+      el.innerHTML = '<p class="hint">' + t('odoUnset') + '</p>';
+      return;
+    }
+    var html = '<h3 class="monthly-heading">' + t('odometerTitle') +
+      '</h3>' +
+      '<div class="kv"><span>' + t('odoInitial') + '</span><b>' +
+      fmtKm(sum.initialKm) + ' · ' + fmtDate(sum.initialDateMs) +
+      '</b></div>';
+    if (sum.latestKm !== null) {
+      html += '<div class="kv"><span>' + t('odoLatest') + '</span><b>' +
+        fmtKm(sum.latestKm) + ' · ' + fmtDate(sum.latestAtMs) +
+        '</b></div>';
+      if (sum.negative) {
+        html += '<p class="error">' + t('odoNegative') + '</p>';
+      } else {
+        html += '<div class="kv"><span>' + t('odoTotal') +
+          '</span><b>' + fmtKm(sum.totalKm) + '</b></div>';
+      }
+    } else {
+      html += '<p class="hint">' + t('odoNoneYet') + '</p>';
+    }
+    html += '<div class="kv"><span>' + t('odoDaysOwned') +
+      (sum.daysTo === 'today' ? ' (' + t('odoToToday') + ')' : '') +
+      '</span><b>' + sum.daysOwned + '</b></div>';
+    el.innerHTML = html;
+  }
+
   function renderHistory() {
     var history = historyRecords().slice().sort(function (a, b) {
       return b.startMs - a.startMs;
     });
-    var totalsEl = $('historyTotals');
-    var monthlyEl = $('historyMonthly');
     var listEl = $('historyList');
+    renderHistoryOdometer(history);
     if (!history.length) {
-      totalsEl.innerHTML = '';
-      monthlyEl.innerHTML = '';
       listEl.innerHTML = '<p class="hint">' + t('noHistory') + '</p>';
       $('clearHistoryBtn').hidden = true;
       $('exportCsvBtn').hidden = true;
@@ -3728,6 +4079,14 @@
     }
     $('clearHistoryBtn').hidden = false;
     $('exportCsvBtn').hidden = false;
+    /* v3.9: Sessions / Wall energy / Cost summary + Monthly totals
+       commented out at ken's request ("直頭唔出現，純粹喺 coding
+       入邊 comment 咗佢先") — Year > Month > Week grouping below
+       already covers it. Kept, not deleted, in case he wants it
+       back (also un-comment the divs in index.html and the
+       monthlyTotals function above).
+    var totalsEl = $('historyTotals');
+    var monthlyEl = $('historyMonthly');
     var totalKwh = history.reduce(function (sum, r) { return sum + (r.wallKwh || 0); }, 0);
     var totalCost = history.reduce(function (sum, r) { return sum + (r.costDollars || 0); }, 0);
     totalsEl.innerHTML =
@@ -3745,6 +4104,7 @@
             fmtMoney(m.costDollars) + '</b></div>' +
           '</div>';
       }).join('');
+    */
     listEl.innerHTML = groupedHistoryHtml(history);
     listEl.querySelectorAll('[data-delete-id]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -3779,6 +4139,54 @@
      upgrades keep it; blank km/kWh never affects existing calibration.
      Edit per entry; delete asks for confirmation first. */
   var editingCalId = null;
+  /* v3.9: Add-entry date/time auto-update live until ken manually
+     edits either field; then live stops for that form. A fresh
+     form (after Add / cancel edit) goes live again. Editing an
+     existing entry never live-updates. */
+  var calTimeEdited = false;
+  function tickCalLiveTime() {
+    if (editingCalId || calTimeEdited) return;
+    var dateEl = $('calDate');
+    if (!dateEl) return;
+    // Don't fight ken while the wheel picker panel is open; a
+    // wheel change marks the form edited via the change listener.
+    var panel = document.querySelector(
+      '[data-picker-for="calHour"] .picker-panel');
+    if (panel && !panel.hidden) return;
+    var now = Date.now();
+    if (getPickerMs('calDate', 'calHour', 'calMinute') ===
+        Math.floor(now / 60000) * 60000) return;
+    setPickerMs('calDate', 'calHour', 'calMinute', now);
+    syncCombinedPickers();
+  }
+  /* v3.9: efficiency >100% on the Add-entry form shows a warning
+     but Add stays allowed (pure record); Apply efficiency/SoH
+     stays disabled for such entries (calibrationSanity) and it
+     does not feed SoH. */
+  function calFormEfficiency() {
+    var usable = (Number($('nominalKwh').value) || 40) *
+      ((Number($('sohPct').value) || 92) / 100);
+    var startRaw = $('calStartPct').value.trim();
+    var kwhRaw = $('calChargerKwh').value.trim();
+    var pctRaw = $('calPct').value.trim();
+    if (startRaw === '' || kwhRaw === '' || pctRaw === '') return null;
+    return window.EVCalc.calibrationEntryEfficiency({
+      startPct: Number(startRaw), pct: Number(pctRaw),
+      chargerKwh: Number(kwhRaw), usableKwh: usable
+    });
+  }
+  function updateCalEffWarning() {
+    var el = $('calEffWarning');
+    if (!el || !$('calPct')) return;
+    var eff = calFormEfficiency();
+    if (eff !== null && eff > 100) {
+      el.hidden = false;
+      el.textContent = t('calEffWarning', { eff: eff.toFixed(1) });
+    } else {
+      el.hidden = true;
+      el.textContent = '';
+    }
+  }
   function calEntries() {
     var list = loadJson(CAL_LOG_KEY, []);
     return Array.isArray(list) ? list : [];
@@ -3981,7 +4389,9 @@
   }
   function resetCalForm() {
     editingCalId = null;
+    calTimeEdited = false; // fresh form: date/time live again
     setPickerMs('calDate', 'calHour', 'calMinute', Date.now());
+    syncCombinedPickers();
     $('calPct').value = '';
     $('calRangeKm').value = '';
     $('calChargerKwh').value = '';
@@ -3990,6 +4400,7 @@
     $('calMode').value = 'non';
     $('calType').value = 'daily';
     $('calError').hidden = true;
+    updateCalEffWarning();
     $('calFormTitle').textContent = t('addEntry');
     $('calSaveBtn').textContent = t('addEntry');
     $('calCancelEditBtn').hidden = true;
@@ -3998,7 +4409,9 @@
     var e = calEntries().filter(function (x) { return x.id === id; })[0];
     if (!e) return;
     editingCalId = id;
+    calTimeEdited = true; // editing: never live-update
     setPickerMs('calDate', 'calHour', 'calMinute', e.atMs);
+    syncCombinedPickers();
     $('calPct').value = e.pct;
     $('calRangeKm').value =
       isFinite(e.rangeKm) && e.rangeKm !== null ? e.rangeKm : '';
@@ -4010,6 +4423,7 @@
       isFinite(e.startPct) && e.startPct !== null ? e.startPct : '';
     $('calNote').value = e.note || '';
     $('calError').hidden = true;
+    updateCalEffWarning();
     $('calFormTitle').textContent = t('editEntry');
     $('calSaveBtn').textContent = t('saveChanges');
     $('calCancelEditBtn').hidden = false;
@@ -4065,10 +4479,13 @@
     } else {
       entries.push(entry);
     }
+    var effBefore = calFormEfficiency();
     saveJson(CAL_LOG_KEY, entries);
     resetCalForm();
     renderCalibration();
-    $('calStatus').textContent = t(wasEdit ? 'calUpdated' : 'calSaved');
+    $('calStatus').textContent = t(wasEdit ? 'calUpdated' : 'calSaved') +
+      (effBefore !== null && effBefore > 100
+        ? ' ' + t('calEffWarning', { eff: effBefore.toFixed(1) }) : '');
   }
   function calDedupeKey(e) {
     var d = new Date(e.atMs);
@@ -4620,8 +5037,14 @@
             c.classList.add('time-select-hidden');
           });
       }
+      /* v3.8: the Calibration page entry time has no tariff
+         meaning, so its picker is wheel-only (no timeline /
+         tariff / temperature bar, scale, legend or band label,
+         and no tariff-coloured compact button). Every other
+         picker keeps the combined Timeline+Wheel panel. */
+      var wheelOnly = hourEl.id === 'calHour';
       var wrap = document.createElement('div');
-      wrap.className = 'combined-picker';
+      wrap.className = 'combined-picker' + (wheelOnly ? ' wheel-only' : '');
       wrap.setAttribute('data-picker-for', hourEl.id);
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -4632,12 +5055,13 @@
       panel.hidden = true;
       panel.innerHTML =
         '<div class="picker-big"></div>' +
-        '<div class="picker-band"></div>' +
-        '<div class="picker-timeline"></div>' +
-        '<div class="picker-temp-strip" hidden></div>' +
-        '<div class="picker-scale"><span>00</span><span>06</span>' +
-        '<span>12</span><span>18</span><span>24</span></div>' +
-        '<div class="picker-legend"></div>' +
+        (wheelOnly ? '' :
+          '<div class="picker-band"></div>' +
+          '<div class="picker-timeline"></div>' +
+          '<div class="picker-temp-strip" hidden></div>' +
+          '<div class="picker-scale"><span>00</span><span>06</span>' +
+          '<span>12</span><span>18</span><span>24</span></div>' +
+          '<div class="picker-legend"></div>') +
         '<div class="picker-wheels">' +
         '<div class="picker-wheel picker-hours"></div>' +
         '<div class="picker-colon">:</div>' +
@@ -4706,8 +5130,8 @@
       }
       function sync(scrollWheel) {
         var v = mins();
-        var plan = window.EVCalc.PLANS[pickerPlanIdFor(hourEl.id)] ||
-          window.EVCalc.PLANS.ev;
+        var plan = window.EVCalc.planFor(pickerPlanIdFor(hourEl.id),
+          customRateCents()) || window.EVCalc.PLANS.ev;
         var seg = bandAtMinutes(plan, v);
         var mode = barColourMode();
         var hourly = weatherHourly();
@@ -4716,7 +5140,8 @@
           ? window.EVCalc.tempAtMs(hourly, dayStart + v * 60000) : null;
         var hasTemp = selTemp !== null;
         if (mode === 'temperature' && !hasTemp) mode = 'synergy';
-        var colour = mode === 'temperature'
+        var colour = wheelOnly ? ''
+          : mode === 'temperature'
           ? tempColour(selTemp) : bandColour(seg.rateCents);
         var text = pad(Math.floor(v / 60)) + ':' + pad(v % 60);
         btn.textContent = text;
@@ -4724,7 +5149,9 @@
         btn.disabled = hourEl.disabled;
         big.textContent = text;
         big.style.color = colour;
-        if (mode === 'temperature') {
+        if (wheelOnly) {
+          // No band/tariff label on the Calibration picker.
+        } else if (mode === 'temperature') {
           bandEl.textContent = selTemp.toFixed(1) + '°C · ' +
             t(tempAdviceKey(selTemp));
         } else if (mode === 'hybrid' && hasTemp) {
@@ -4735,7 +5162,7 @@
           bandEl.textContent = seg.label + ' · ' +
             seg.rateCents.toFixed(2) + '¢/kWh';
         }
-        bandEl.style.color = colour;
+        if (bandEl) bandEl.style.color = colour;
         doneBtn.textContent = t('done');
         if (panel.hidden) {
           // v3.7 rev02 lag fix: a closed picker's panel (timeline,
@@ -4744,6 +5171,7 @@
           // instead of rebuilding every picker on every render.
           return;
         }
+        if (!wheelOnly) {
         // Main timeline: tariff bands, or hourly temperature in
         // temperature mode. Hybrid keeps tariff here + temp strip.
         if (mode === 'temperature') {
@@ -4804,6 +5232,7 @@
             t('legendTempRed') + '</div>';
         }
         legend.innerHTML = legendHtml;
+        } // end !wheelOnly timeline/legend
         if (scrollWheel) {
           syncing = true;
           wheelH.scrollTop = Math.floor(v / 60) * 36;
@@ -4869,7 +5298,7 @@
         if (!r.width) return;
         setMins((e.clientX - r.left) / r.width * 1440, true);
       }
-      timeline.addEventListener('pointerdown', function (e) {
+      if (timeline) timeline.addEventListener('pointerdown', function (e) {
         pickTimeline(e);
         if (timeline.setPointerCapture) {
           try { timeline.setPointerCapture(e.pointerId); } catch (err) {}
@@ -4882,7 +5311,7 @@
       });
       hourEl.addEventListener('change', function () { sync(true); });
       minuteEl.addEventListener('change', function () { sync(true); });
-      var pk = { sync: sync, hourId: hourEl.id };
+      var pk = { sync: sync, hourId: hourEl.id, wheelOnly: wheelOnly };
       combinedPickers.push(pk);
       sync(true);
     });
@@ -4965,10 +5394,39 @@
   /* ---------- Wiring ---------- */
 
   loadSettings();
+  applyRotation(); // v3.9: apply saved rotation on app start
   loadChargeValues();
+  syncProviderUI();
   initCombinedPickers();
   initCollapseSections();
   syncVoltageUI('voltsSelect', 'volts');
+  $('carModel').addEventListener('change', function () {
+    applyCarModel(); // then the FIELDS render below saves it
+    renderCharge();
+  });
+  $('rotationMode').addEventListener('change', function () {
+    saveSettings();
+    applyRotation();
+  });
+  ['initialOdometerKm', 'initialOdometerDate'].forEach(function (id) {
+    ['input', 'change'].forEach(function (ev) {
+      $(id).addEventListener(ev, function () {
+        saveSettings();
+        renderHistory();
+      });
+    });
+  });
+  $('providerId').addEventListener('change', function () {
+    syncProviderUI(); // locks/unlocks plan selects, header follows
+    renderCharge();
+  });
+  ['input', 'change'].forEach(function (ev) {
+    $('customRateCents').addEventListener(ev, function () {
+      updateHeader();
+      renderCharge();
+      syncCombinedPickers();
+    });
+  });
   FIELDS.concat(['timeDate', 'timeHour', 'timeMinute', 'finishDate', 'finishHour', 'finishMinute']).forEach(function (f) {
     $(f).addEventListener('input', render);
     $(f).addEventListener('change', render);
@@ -5151,7 +5609,8 @@
     });
   });
   ['reviewEndDate', 'reviewEndHour', 'reviewEndMinute',
-   'reviewFinalPct', 'reviewChargerKwh', 'reviewRangeLeftKm', 'reviewEcoMode'].forEach(function (f) {
+   'reviewFinalPct', 'reviewChargerKwh', 'reviewRangeLeftKm',
+   'reviewOdometerKm', 'reviewEcoMode'].forEach(function (f) {
     $(f).addEventListener('input', renderFinishReview);
     $(f).addEventListener('change', renderFinishReview);
   });
@@ -5159,7 +5618,8 @@
   $('reviewBackBtn').addEventListener('click', closeFinishReview);
   ['editStartDate', 'editStartHour', 'editStartMinute', 'editEndDate',
    'editEndHour', 'editEndMinute', 'editAmps', 'editVolts',
-   'editInitialPct', 'editFinalPct', 'editChargerKwh', 'editRangeLeftKm', 'editPlanId', 'editEcoMode']
+   'editInitialPct', 'editFinalPct', 'editChargerKwh', 'editRangeLeftKm',
+   'editOdometerKm', 'editPlanId', 'editEcoMode']
     .forEach(function (f) {
       $(f).addEventListener('input', renderHistoryEdit);
       $(f).addEventListener('change', renderHistoryEdit);
@@ -5221,6 +5681,7 @@
   $('tabSettings').addEventListener('click', function () { showPage('settings'); });
   $('language').addEventListener('change', function () {
     applyLanguage(); render(); renderHistory(); renderCalibration(); renderCharge();
+    updateCalEffWarning();
     renderWeather();
     updateChargeButton();
     if (!editingCalId) {
@@ -5241,6 +5702,19 @@
     updateConsumptionLabel();
     render();
   });
+  // v3.9: manual edit of cal date/time stops the live update.
+  // (The wheel picker dispatches 'change' on calHour when scrolled.)
+  ['calDate', 'calHour', 'calMinute'].forEach(function (id) {
+    ['input', 'change'].forEach(function (ev) {
+      $(id).addEventListener(ev, function () { calTimeEdited = true; });
+    });
+  });
+  ['calPct', 'calStartPct', 'calChargerKwh'].forEach(function (id) {
+    ['input', 'change'].forEach(function (ev) {
+      $(id).addEventListener(ev, updateCalEffWarning);
+    });
+  });
+  setInterval(tickCalLiveTime, 1000);
   $('calSaveBtn').addEventListener('click', saveCalEntry);
   $('calCancelEditBtn').addEventListener('click', function () {
     resetCalForm();
@@ -5290,7 +5764,7 @@
   $('icsBtn').addEventListener('click', downloadIcs);
 
   $('buildStamp').textContent = 'EV Calc · Build ' +
-    window.EVCalc.buildStamp(new Date(2026, 11, 20).getTime(), 3, 7, 2);
+    window.EVCalc.buildStamp(new Date(2026, 11, 21).getTime(), 3, 9, 0);
   resetCalForm();
   applyLanguage();
   loadWeatherCache();
@@ -5321,6 +5795,8 @@
         bootPredicted >= bootTarget ? bootTarget : bootPredicted)));
     var bootLcd = lastLcdReading(bootSession);
     $('reviewChargerKwh').value = bootLcd === null ? '' : bootLcd;
+    $('reviewRangeLeftKm').value = '';
+    $('reviewOdometerKm').value = '';
     $('reviewEcoMode').value = lastEcoMode();
     updateChargeButton();
     renderFinishReview();

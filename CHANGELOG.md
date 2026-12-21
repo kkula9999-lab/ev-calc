@@ -4,6 +4,89 @@ EV home charging calculator for any EV (Synergy WA rates preset; defaults tuned 
 Synergy time-of-use cost, cheapest start time, reminders, history logbook
 and calibration. Android APK + web version; iOS via LiveContainer IPA.
 
+## v3.9 — 2026-12-21
+- Settings screen rotation: Portrait / Landscape / Auto
+  (default Auto, no behaviour change until picked). The Android
+  app applies it through a small in-project native
+  ScreenOrientation plugin (`setRequestedOrientation`, installed
+  into generated Android projects by
+  `scripts/install-orientation-plugin.mjs`, which also stamps
+  versionCode/versionName from package.json); the web version
+  uses `screen.orientation.lock` where the browser allows it and
+  otherwise does nothing. Applied on app start and on change.
+- Calibration Add entry date/time now update live until edited
+  manually; editing stops the live update for that form, and a
+  fresh form after adding goes live again. Editing an existing
+  entry never live-updates.
+- Calibration efficiency over 100% now shows a live warning on
+  the Add-entry form but Add is still allowed as a pure record;
+  Apply efficiency/SoH stays disabled for such entries and they
+  do not feed SoH (previously a plausible-looking SoH could
+  still be applied from an impossible-efficiency entry).
+- History top Sessions / Wall energy / Cost summary and Monthly
+  totals are commented out in code and no longer render (the
+  Year > Month > Week grouping already covers it). Code kept,
+  not deleted.
+- Settings, under the car name: Initial odometer (km) + date,
+  record only — it does not affect consumption, efficiency or
+  SoH calculations. Unset by default, no placeholder value.
+- Finish review gains an optional odometer (km) entry, stored
+  on the History record, shown in History, editable in History
+  edit, and round-tripped through CSV as the new `odometer_km`
+  column (pre-v3.9 CSVs still import, odometer blank).
+- Settings car model and battery capacity are now separate
+  rows: battery capacity moved out of the Advanced grid to its
+  own full-width row under the car model.
+- History top odometer summary: initial odometer/date, latest
+  odometer reading, total km since initial, and days owned
+  (initial date to the latest reading, or to today — labelled —
+  when there is no later reading yet). Unset initial shows a
+  prompt to set it in Settings; a latest reading below the
+  initial one is flagged instead of showing a negative total.
+  All new strings trilingual (English / 繁體中文 / 日本語).
+- versionName 3.9.0, versionCode 34, build stamp
+  `20261221-03-09-r00`. Same package/signing key; existing
+  settings/history/session/calibration data preserved.
+
+## v3.8 — 2026-12-20
+- Calibration page time picker is now wheel-only: no timeline,
+  tariff/temperature bar, scale, legend or band label, and the
+  compact time button is no longer tariff-coloured (the entry
+  time has no tariff meaning). Every other page keeps the
+  combined Timeline+Wheel picker unchanged.
+- Settings car-model selection (mainstream list): Nissan Leaf
+  ZE1 40kWh / Leaf 62kWh, Tesla Model 3 / Model Y, BYD Atto 3 /
+  Dolphin / Seal, Hyundai Kona Electric / Ioniq 5, Kia EV6 /
+  Niro EV, MG4, Geely EX5, Zeekr X, and Custom. Picking a model
+  auto-fills nominal battery capacity, AC charge limit and
+  consumption (plus the car name) once; every value stays
+  manually editable afterwards and tweaks do not change the
+  selection. Custom fills nothing. Figures are typical
+  AU-market starting points. Default is still ken's Leaf ZE1
+  40kWh (40 / 6.6kW / 15kWh/100km) and loading settings never
+  auto-fills: a pre-v3.8 save with tweaked values is inferred
+  as Custom with its values preserved exactly.
+- Settings electricity-provider selection: Synergy (default;
+  Home Plan / Midday Saver / EV Add On plans and rates
+  unchanged) or Custom flat rate (one user-entered ¢/kWh all
+  day). Custom locks the Calc and Charge plan selects to the
+  flat rate; switching back restores each page's own Synergy
+  plan. The header follows the selection, e.g. "Nissan Leaf
+  ZE1 · 40 kWh · Synergy EV Add On" (unchanged default) or
+  "… · Custom flat rate 25.00¢/kWh". Sessions and History
+  records snapshot the custom rate, so later rate changes do
+  not reprice them; History edit can also pick the flat rate.
+  Trilingual (English / 繁體中文 / 日本語).
+- Calc time fields (Start at / Finish by, and the Start +
+  Finish finish field) now put the date on the first row and
+  the time picker on a second row at full width, so the
+  combined Timeline+Wheel panel is never squeezed beside the
+  date. Other pages keep the side-by-side row.
+- versionName 3.8.0, versionCode 33, build stamp
+  `20261220-03-08-r00` (stamp suffix shortened from `-revRR`
+  to `-rRR`). Same package/signing key; existing
+  settings/history/session/calibration data preserved.
+
 ## v3.7 rev02 — 2026-12-20
 - Result and Charging timeline now have SEPARATE collapse
   controls (tap the heading; chevron + aria-expanded), on both

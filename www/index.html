@@ -61,7 +61,7 @@
       <label class="radio"><input type="radio" name="mode" value="finish"> <span data-i18n="finishBy">Finish by</span></label>
       <label class="radio"><input type="radio" name="mode" value="window"> <span data-i18n="startFinish">Start + Finish</span></label>
     </fieldset>
-    <div class="timepicker">
+    <div class="timepicker calc-timepicker">
       <span id="timeLabel" class="timepicker-label">Start at</span>
       <div class="timepicker-row">
         <label><span data-i18n="date">Date</span>
@@ -77,7 +77,7 @@
       </div>
     </div>
     <p class="hint" id="timeReadout" aria-live="polite"></p>
-    <div class="timepicker" id="finishPicker" hidden>
+    <div class="timepicker calc-timepicker" id="finishPicker" hidden>
       <span class="timepicker-label" data-i18n="finishAt">Finish at</span>
       <div class="timepicker-row">
         <label><span data-i18n="date">Date</span>
@@ -107,11 +107,12 @@
       <button type="button" class="chip" data-preset-mode="finish" data-preset="07:30">07:30</button>
     </div>
 
-    <label><span data-i18n="plan">Synergy plan</span>
+    <label><span data-i18n="plan">Electricity plan</span>
       <select id="planId">
         <option value="a1">Home Plan (A1) — flat 33.2621¢/kWh</option>
         <option value="midday">Midday Saver — 09:00–15:00 8.852¢</option>
         <option value="ev">EV Add On — 23:00–06:00 19.9172¢</option>
+        <option value="custom" data-i18n="planCustom">Custom flat rate</option>
       </select>
     </label>
 
@@ -271,11 +272,12 @@
       <button type="button" class="chip" data-cpreset-mode="finish" data-cpreset="05:55">05:55</button>
       <button type="button" class="chip" data-cpreset-mode="finish" data-cpreset="07:30">07:30</button>
     </div>
-    <label><span data-i18n="plan">Synergy plan</span>
+    <label><span data-i18n="plan">Electricity plan</span>
       <select id="cPlanId">
         <option value="a1">Home Plan (A1) — flat 33.2621¢/kWh</option>
         <option value="midday">Midday Saver — 09:00–15:00 8.852¢</option>
         <option value="ev">EV Add On — 23:00–06:00 19.9172¢</option>
+        <option value="custom" data-i18n="planCustom">Custom flat rate</option>
       </select>
     </label>
     <label><span data-i18n="prepReminder">Preparation reminder (before start)</span>
@@ -413,6 +415,9 @@
         <label><span data-i18n="rangeLeft">Range left (km, optional)</span>
           <input id="reviewRangeLeftKm" type="number" inputmode="decimal" min="0" step="1" placeholder="Dash range remaining">
         </label>
+        <label><span data-i18n="odometerOptional">Odometer (km, optional)</span>
+          <input id="reviewOdometerKm" type="number" inputmode="decimal" min="0" step="1" placeholder="Dash odometer reading">
+        </label>
         <label><span data-i18n="driveMode">Range estimate mode</span>
           <select id="reviewEcoMode">
             <option value="non" data-i18n="modeNonEco">Non-eco</option>
@@ -438,8 +443,14 @@
   <div id="pageHistory" hidden>
     <section class="card">
       <h2 data-i18n="historyTitle">Charging history</h2>
+      <div id="historyOdometer"></div>
+      <!-- v3.9: Sessions / Wall energy / Cost summary and Monthly
+           totals commented out at ken's request (the Year > Month >
+           Week grouping below already covers it). Code kept, not
+           deleted, in case he wants it back.
       <div id="historyTotals"></div>
       <div id="historyMonthly"></div>
+      -->
       <div id="historyEdit" hidden>
         <h3 data-i18n="editTitle">Edit charging record</h3>
         <p class="hint" data-i18n="editHint">Duration, kWh and cost recalculate live. Nothing changes until you tap Save changes.</p>
@@ -468,6 +479,7 @@
           <label><span data-i18n="finalPct">Final charge %</span> <input id="editFinalPct" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="If stored"></label>
           <label><span data-i18n="chargerKwh">Charger kWh (LCD, optional)</span> <input id="editChargerKwh" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Cumulative LCD reading"></label>
           <label><span data-i18n="rangeLeft">Range left (km, optional)</span> <input id="editRangeLeftKm" type="number" inputmode="decimal" min="0" step="1" placeholder="Dash range remaining"></label>
+          <label><span data-i18n="odometerOptional">Odometer (km, optional)</span> <input id="editOdometerKm" type="number" inputmode="decimal" min="0" step="1" placeholder="Dash odometer reading"></label>
           <label><span data-i18n="driveMode">Range estimate mode</span>
             <select id="editEcoMode">
               <option value="" data-i18n="modeNone">Not recorded</option>
@@ -475,11 +487,12 @@
               <option value="eco" data-i18n="modeEco">Eco</option>
             </select>
           </label>
-          <label><span data-i18n="plan">Synergy plan</span>
+          <label><span data-i18n="plan">Electricity plan</span>
             <select id="editPlanId">
               <option value="a1">Home Plan (A1)</option>
               <option value="midday">Midday Saver</option>
               <option value="ev">EV Add On</option>
+              <option value="custom" data-i18n="planCustom">Custom flat rate</option>
             </select>
           </label>
         </div>
@@ -512,9 +525,43 @@
           <option value="ja">日本語</option>
         </select>
       </label>
+      <label><span data-i18n="rotation">Screen rotation</span>
+        <select id="rotationMode">
+          <option value="auto" data-i18n="rotationAuto">Auto (follow device)</option>
+          <option value="portrait" data-i18n="rotationPortrait">Portrait</option>
+          <option value="landscape" data-i18n="rotationLandscape">Landscape</option>
+        </select>
+      </label>
+      <p class="hint" data-i18n="rotationHint">Auto keeps the current behaviour. Portrait/Landscape lock the app that way (Android app; in a browser only where the browser allows it).</p>
+      <label><span data-i18n="carModel">Car model</span>
+        <select id="carModel"></select>
+      </label>
+      <p class="hint" data-i18n="carModelHint">Picking a model fills in nominal battery capacity, AC charge limit and consumption below (and the car name). You can still tweak every value manually afterwards; Custom fills nothing.</p>
+      <label><span data-i18n="nominal">Battery capacity, nominal (kWh)</span>
+        <input id="nominalKwh" type="number" inputmode="decimal" step="0.1">
+      </label>
       <label><span data-i18n="carName">Car name (shown at top)</span>
         <input id="carName" type="text" maxlength="60">
       </label>
+      <div class="grid2">
+        <label><span data-i18n="initialOdometer">Initial odometer (km)</span>
+          <input id="initialOdometerKm" type="number" inputmode="decimal" min="0" step="1" placeholder="Dash reading">
+        </label>
+        <label><span data-i18n="initialOdometerDate">Initial odometer date</span>
+          <input id="initialOdometerDate" type="date">
+        </label>
+      </div>
+      <p class="hint" data-i18n="initialOdometerHint">Record only — shown in the History odometer summary. It does not affect consumption, efficiency or SoH calculations. Leave blank if you do not want it. Use the dash/cluster reading.</p>
+      <label><span data-i18n="provider">Electricity provider</span>
+        <select id="providerId">
+          <option value="synergy" data-i18n="providerSynergy">Synergy</option>
+          <option value="custom" data-i18n="providerCustom">Custom flat rate</option>
+        </select>
+      </label>
+      <label id="customRateField" hidden><span data-i18n="customRate">Custom flat rate (¢/kWh)</span>
+        <input id="customRateCents" type="number" inputmode="decimal" min="0" step="0.01">
+      </label>
+      <p class="hint" data-i18n="providerHint">Synergy (default) keeps the Home Plan / Midday Saver / EV Add On plans and rates. Custom charges one flat rate all day on Calc and Charge.</p>
       <h3 data-i18n="carTimers">Car charge timers (Leaf ZE1 defaults)</h3>
       <div class="timer-times-row">
         <div class="timer-time-slot">
@@ -562,9 +609,6 @@
       <p class="hint" data-i18n="weatherHint">Outdoor temperature from Open-Meteo (no account). Location is rounded and kept on this device only; if location is denied, the postcode above is used (Perth by default).</p>
       <h3 data-i18n="advanced">Advanced settings</h3>
       <div class="grid2">
-        <label><span data-i18n="nominal">Battery capacity, nominal (kWh)</span>
-          <input id="nominalKwh" type="number" inputmode="decimal" step="0.1">
-        </label>
         <label><span data-i18n="soh">Battery health SoH %</span>
           <input id="sohPct" type="number" inputmode="decimal" step="0.5">
         </label>
@@ -586,7 +630,7 @@
       </div>
       <p class="hint" data-i18n="advHint">Defaults: 40kWh × 92% SoH = 36.8kWh usable; 90% efficiency; Leaf AC limit 6.6kW; consumption 15kWh/100km. All editable and saved automatically.</p>
       <hr class="build-sep">
-      <p class="hint build-stamp" id="buildStamp">EV Calc · Build 20261220-03-07-rev02</p>
+      <p class="hint build-stamp" id="buildStamp">EV Calc · Build 20261221-03-09-r00</p>
     </section>
   </div>
 
@@ -596,6 +640,7 @@
       <p class="hint" data-i18n="calPageHint">Log the dash battery % and range left any time — daily, or after charging (add the charger kWh then). Always pick Eco or Non-eco: the dash range estimate differs by mode, so the two are kept separate. Range and kWh are optional; leaving them blank does not affect your existing calibration.</p>
       <div id="calStats"></div>
       <h3 id="calFormTitle" data-i18n="addEntry">Add entry</h3>
+      <p class="hint" id="calLiveHint" data-i18n="calLiveHint">Date &amp; time update live until you edit them. Editing stops the live update for this entry.</p>
       <div class="timepicker">
         <span class="timepicker-label" data-i18n="calWhen">Date &amp; time (24h)</span>
         <div class="timepicker-row">
@@ -634,6 +679,7 @@
           <input id="calNote" type="text" maxlength="120">
         </label>
       </div>
+      <p id="calEffWarning" class="error" hidden></p>
       <p id="calError" class="error" hidden></p>
       <div class="row wrap review-actions">
         <button type="button" id="calSaveBtn" class="primary" data-i18n="addEntry">Add entry</button>

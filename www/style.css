@@ -405,3 +405,35 @@ input[type="range"] {
   font-size: 1.35rem; padding: 10px 14px;
 }
 .tb-overtime-note { color: var(--error); font-weight: 700; margin-bottom: 4px; }
+
+/* v3.8: Calc time fields (Start at / Finish by / Start + Finish
+   finish) — date on the first row, the time picker on a second
+   row at full width, so the combined Timeline+Wheel panel is
+   never squeezed beside the date. Other pages keep the
+   side-by-side row. */
+.calc-timepicker .timepicker-row { grid-template-columns: 1fr; }
+.calc-timepicker .timepicker-row label { width: 100%; }
+.calc-timepicker .timepicker-row .combined-picker {
+  width: 100%; min-width: 0; margin-top: 6px;
+}
+.calc-timepicker .picker-compact { width: 100%; }
+
+/* v3.8: Calibration page time picker is wheel-only — no timeline,
+   tariff/temperature bar, scale, legend or band label (the entry
+   time has no tariff meaning). Other pages keep the combined
+   Timeline+Wheel picker. JS also skips building those parts;
+   this is the belt-and-braces hide. */
+.combined-picker.wheel-only .picker-band,
+.combined-picker.wheel-only .picker-timeline,
+.combined-picker.wheel-only .picker-temp-strip,
+.combined-picker.wheel-only .picker-scale,
+.combined-picker.wheel-only .picker-legend { display: none !important; }
+
+/* v3.8: plan select locked to Custom flat rate while the Custom
+   provider is chosen in Settings. */
+select:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* v3.9: History-top odometer summary (replaces the commented-out
+   Sessions/Wall/Cost + Monthly totals at the top). */
+#historyOdometer .monthly-heading { margin-top: 4px; }
+#historyOdometer .kv b { overflow-wrap: anywhere; }

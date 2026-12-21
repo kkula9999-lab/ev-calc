@@ -15,14 +15,14 @@
      merged in the cost breakdown (e.g. the 23:00-06:00 EV band). */
   var PLANS = {
     a1: {
-      id: 'a1',
+      id: 'a1', provider: 'synergy',
       name: 'Home Plan (A1) — flat rate',
       segments: [
         { from: 0, to: 24, rateCents: 33.2621, bandId: 'flat', label: 'All day flat rate' }
       ]
     },
     midday: {
-      id: 'midday',
+      id: 'midday', provider: 'synergy',
       name: 'Midday Saver',
       segments: [
         { from: 0, to: 9, rateCents: 24.3431, bandId: 'offpeak', label: '21:00–09:00 Off-peak' },
@@ -32,7 +32,7 @@
       ]
     },
     ev: {
-      id: 'ev',
+      id: 'ev', provider: 'synergy',
       name: 'EV Add On',
       segments: [
         { from: 0, to: 6, rateCents: 19.9172, bandId: 'super', label: '23:00–06:00 Super off-peak' },
@@ -42,8 +42,92 @@
         { from: 21, to: 23, rateCents: 24.3431, bandId: 'offpeak', label: '06:00–09:00 / 21:00–23:00 Off-peak' },
         { from: 23, to: 24, rateCents: 19.9172, bandId: 'super', label: '23:00–06:00 Super off-peak' }
       ]
+    },
+    /* v3.8 Custom provider: one flat rate all day. The rate here is
+       only the fallback default; the user's rate travels as
+       customRateCents through calculate/cost calls (planFor clones
+       this plan with that rate) so sessions/history can snapshot it
+       and Synergy plans above stay byte-for-byte the default. */
+    custom: {
+      id: 'custom', provider: 'custom',
+      name: 'Custom flat rate',
+      segments: [
+        { from: 0, to: 24, rateCents: 30, bandId: 'flat', label: 'Custom flat rate' }
+      ]
     }
   };
+
+  /* v3.8 electricity providers (Settings). Synergy is the default
+     and keeps its three plans/rates above unchanged; Custom is a
+     single user-entered flat rate (cents/kWh). */
+  var PROVIDERS = [
+    { id: 'synergy', name: 'Synergy' },
+    { id: 'custom', name: 'Custom flat rate' }
+  ];
+
+  /* v3.8 mainstream car models (Settings selection). Picking one
+     auto-fills nominal capacity / AC charge cap / consumption and
+     the car name; every value stays manually editable afterwards
+     (tweaking does not change the selection, and Custom fills
+     nothing). Figures are typical AU-market nameplate/WLTP-ish
+     starting points, not a substitute for the car's manual.
+     Default stays ken's Leaf ZE1 40kWh exactly as before. */
+  var CAR_MODELS = [
+    { id: 'leaf-ze1-40', name: 'Nissan Leaf ZE1 40kWh', carName: 'Nissan Leaf ZE1',
+      nominalKwh: 40, capKw: 6.6, consumptionKwhPer100km: 15 },
+    { id: 'leaf-62', name: 'Nissan Leaf 62kWh', carName: 'Nissan Leaf',
+      nominalKwh: 62, capKw: 6.6, consumptionKwhPer100km: 16.5 },
+    { id: 'tesla-model-3', name: 'Tesla Model 3', carName: 'Tesla Model 3',
+      nominalKwh: 60, capKw: 11, consumptionKwhPer100km: 14 },
+    { id: 'tesla-model-y', name: 'Tesla Model Y', carName: 'Tesla Model Y',
+      nominalKwh: 60, capKw: 11, consumptionKwhPer100km: 15.5 },
+    { id: 'byd-atto-3', name: 'BYD Atto 3', carName: 'BYD Atto 3',
+      nominalKwh: 60.5, capKw: 7, consumptionKwhPer100km: 16 },
+    { id: 'byd-dolphin', name: 'BYD Dolphin', carName: 'BYD Dolphin',
+      nominalKwh: 60.5, capKw: 7, consumptionKwhPer100km: 15 },
+    { id: 'byd-seal', name: 'BYD Seal', carName: 'BYD Seal',
+      nominalKwh: 82.5, capKw: 7, consumptionKwhPer100km: 16.6 },
+    { id: 'hyundai-kona', name: 'Hyundai Kona Electric', carName: 'Hyundai Kona Electric',
+      nominalKwh: 64.8, capKw: 11, consumptionKwhPer100km: 14.5 },
+    { id: 'hyundai-ioniq-5', name: 'Hyundai Ioniq 5', carName: 'Hyundai Ioniq 5',
+      nominalKwh: 77.4, capKw: 11, consumptionKwhPer100km: 17 },
+    { id: 'kia-ev6', name: 'Kia EV6', carName: 'Kia EV6',
+      nominalKwh: 77.4, capKw: 11, consumptionKwhPer100km: 16.5 },
+    { id: 'kia-niro', name: 'Kia Niro EV', carName: 'Kia Niro EV',
+      nominalKwh: 64.8, capKw: 11, consumptionKwhPer100km: 16.2 },
+    { id: 'mg4', name: 'MG4', carName: 'MG4',
+      nominalKwh: 64, capKw: 6.6, consumptionKwhPer100km: 16.5 },
+    { id: 'geely-ex5', name: 'Geely EX5', carName: 'Geely EX5',
+      nominalKwh: 60.2, capKw: 11, consumptionKwhPer100km: 16.6 },
+    { id: 'zeekr-x', name: 'Zeekr X', carName: 'Zeekr X',
+      nominalKwh: 66, capKw: 7, consumptionKwhPer100km: 16.4 },
+    { id: 'custom', name: 'Custom', carName: 'Custom',
+      nominalKwh: null, capKw: null, consumptionKwhPer100km: null }
+  ];
+
+  function carModelById(id) {
+    for (var i = 0; i < CAR_MODELS.length; i++) {
+      if (CAR_MODELS[i].id === id) return CAR_MODELS[i];
+    }
+    return null;
+  }
+
+  /* Resolve a plan for pricing. Synergy plans return as-is; the
+     Custom flat plan is cloned with the user's rate when a valid
+     one is supplied (otherwise its fallback default stands). */
+  function planFor(planId, customRateCents) {
+    var plan = PLANS[planId];
+    if (!plan) return null;
+    var rate = Number(customRateCents);
+    if (planId !== 'custom' || !(rate > 0) || !Number.isFinite(rate)) {
+      return plan;
+    }
+    return {
+      id: 'custom', provider: 'custom', name: plan.name,
+      segments: [{ from: 0, to: 24, rateCents: rate,
+        bandId: 'flat', label: 'Custom flat rate' }]
+    };
+  }
 
   var DEFAULTS = {
     initialPct: 30,
@@ -56,6 +140,9 @@
     capKw: 6.6,           // Leaf ZE1 onboard AC charger cap
     consumptionKwhPer100km: 15,
     planId: 'ev',
+    providerId: 'synergy', // v3.8 default provider (Synergy plans)
+    customRateCents: 30,   // v3.8 Custom flat rate fallback
+    carModel: 'leaf-ze1-40', // v3.8 default car (ken's Leaf ZE1)
     prepMinutes: 10
   };
 
@@ -85,6 +172,9 @@
     if (!(o.capKw > 0)) errors.push('Car charge limit must be greater than 0');
     if (!(o.consumptionKwhPer100km > 0)) errors.push('Consumption must be greater than 0');
     if (!PLANS[o.planId]) errors.push('Please choose a valid electricity plan');
+    if (o.planId === 'custom' && !(Number(o.customRateCents) > 0)) {
+      errors.push('Custom flat rate must be greater than 0 cents/kWh');
+    }
     if (!Number.isFinite(o.timeMs)) errors.push('Please choose a time');
     return errors;
   }
@@ -101,8 +191,9 @@
   /* Split wall energy across tariff bands analytically: walk from start to
      end, cutting at each band boundary (local time). Exact to the second,
      no minute-stepping approximation. */
-  function costForWindow(planId, startMs, endMs, wallPowerKw) {
-    var plan = PLANS[planId];
+  function costForWindow(planId, startMs, endMs, wallPowerKw,
+      customRateCents) {
+    var plan = planFor(planId, customRateCents);
     var byBand = {};
     var order = [];
     var segments = []; // chronological, for the timeline bar
@@ -154,6 +245,7 @@
     o.consumptionKwhPer100km = num(o.consumptionKwhPer100km, NaN);
     o.timeMs = num(o.timeMs, NaN);
     o.finishMs = num(o.finishMs, NaN);
+    o.customRateCents = num(o.customRateCents, NaN);
     o.mode = (o.mode === 'finish' || o.mode === 'window') ? o.mode : 'start';
 
     var errors = validate(o);
@@ -232,7 +324,7 @@
         startMs: wStart,
         endMs: wEnd,
         cost: costForIntervals(o.planId, charging, wallPowerKw,
-          paused.concat(idleSegs)),
+          paused.concat(idleSegs), o.customRateCents),
         carTimers: o.carTimers,
         timerBehaviour: followTimer ? 'follow' : o.timerBehaviour,
         chargingIntervals: charging,
@@ -270,11 +362,12 @@
       startMs = schedule.startMs;
       endMs = schedule.endMs;
       cost = costForIntervals(o.planId, schedule.charging, wallPowerKw,
-        schedule.paused);
+        schedule.paused, o.customRateCents);
     } else {
       startMs = o.mode === 'start' ? o.timeMs : o.timeMs - durationMs;
       endMs = o.mode === 'start' ? o.timeMs + durationMs : o.timeMs;
-      cost = costForWindow(o.planId, startMs, endMs, wallPowerKw);
+      cost = costForWindow(o.planId, startMs, endMs, wallPowerKw,
+        o.customRateCents);
     }
 
     return {
@@ -335,9 +428,10 @@
         candEnd = sched.endMs;
         if (base.inputs.mode === 'finish' && candEnd > base.inputs.timeMs) continue;
         c = costForIntervals(base.inputs.planId, sched.charging,
-          base.wallPowerKw, []);
+          base.wallPowerKw, [], base.inputs.customRateCents);
       } else {
-        c = costForWindow(base.inputs.planId, t, candEnd, base.wallPowerKw);
+        c = costForWindow(base.inputs.planId, t, candEnd, base.wallPowerKw,
+          base.inputs.customRateCents);
       }
       if (!best || c.totalDollars < best.totalDollars - 1e-9) {
         best = { startMs: t, endMs: candEnd, totalDollars: c.totalDollars };
@@ -757,10 +851,12 @@
 
   /* Cost over disjoint charging intervals; paused intervals become
      zero-cost grey segments so the timeline shows the gaps. */
-  function costForIntervals(planId, charging, wallPowerKw, paused) {
+  function costForIntervals(planId, charging, wallPowerKw, paused,
+      customRateCents) {
     var byBand = {}, order = [], segments = [];
     (charging || []).forEach(function (iv) {
-      var c = costForWindow(planId, iv.startMs, iv.endMs, wallPowerKw);
+      var c = costForWindow(planId, iv.startMs, iv.endMs, wallPowerKw,
+        customRateCents);
       c.segments.forEach(function (seg) { segments.push(seg); });
       c.breakdown.forEach(function (row) {
         if (!byBand[row.bandId]) {
@@ -822,7 +918,8 @@
     var manualPausedMs = pauseIntervalsWithin(
       o.pauseIntervals, startMs, nowMs, o.pausedSinceMs)
       .reduce(function (a, iv) { return a + (iv.endMs - iv.startMs); }, 0);
-    var c = costForIntervals(o.planId || 'ev', charging, wallPowerKw, []);
+    var c = costForIntervals(o.planId || 'ev', charging, wallPowerKw, [],
+      o.customRateCents);
     var wallKwh = wallPowerKw * (chargingMs / 3600000);
     return { started: true, chargingMs: chargingMs,
       manualPausedMs: manualPausedMs,
@@ -876,6 +973,15 @@
       }
       var chargerRaw = get(row, 'charger_kwh');
       var rangeRaw = get(row, 'range_left_km');
+      // v3.9: optional odometer_km column. Old CSVs have no such
+      // column -> null. A non-blank negative/non-numeric value
+      // invalidates the row rather than storing a fake reading.
+      var odoRaw = get(row, 'odometer_km');
+      var odometerKm = odoRaw === '' ? null : Number(odoRaw);
+      if (odometerKm !== null &&
+          (!isFinite(odometerKm) || odometerKm < 0)) {
+        invalid++; return;
+      }
       // v3.3: car_timer may hold both timers ('Timer 1 23:00-06:00;
       // Timer 2 09:05-14:55'); v3.2 files hold a single timer.
       var carTimers = [];
@@ -926,6 +1032,7 @@
         calibratedSohPct: null,
         chargerKwh: chargerRaw === '' ? null : Number(chargerRaw),
         rangeLeftKm: rangeRaw === '' ? null : Number(rangeRaw),
+        odometerKm: odometerKm,
         carTimers: carTimers,
         carTimer: carTimers.length ? carTimers[0] : null,
         timerBehaviour: timerBehaviourSummary(carTimers),
@@ -1057,7 +1164,7 @@
   /* v3.1: overtime cost past the planned finish, aggregated as one
      breakdown row. Returns null when now is not past the finish. */
   function overtimeCost(planId, plannedEndMs, nowMs, wallPowerKw, timers,
-      behaviour, pauseIntervals, pausedSinceMs) {
+      behaviour, pauseIntervals, pausedSinceMs, customRateCents) {
     if (!(nowMs > plannedEndMs) || !(wallPowerKw > 0)) return null;
     var list = normalizeCarTimers(timers);
     var rawO = Array.isArray(timers) ? timers : [];
@@ -1071,7 +1178,7 @@
       pauseIntervals: pauseIntervals, pausedSinceMs: pausedSinceMs
     });
     if (!ivs.length) return null;
-    var c = costForIntervals(planId, ivs, wallPowerKw, []);
+    var c = costForIntervals(planId, ivs, wallPowerKw, [], customRateCents);
     var kwh = c.breakdown.reduce(function (sum, r) { return sum + r.kwh; }, 0);
     return { kwh: kwh, costDollars: c.totalDollars, breakdown: c.breakdown,
       segments: c.segments, startMs: plannedEndMs, endMs: nowMs };
@@ -1080,14 +1187,18 @@
   /* v3.1: sanity check for calibration estimates. Efficiency over 100%
      is physically impossible (usually wrong initial/final % or LCD);
      a SoH estimate far from the current setting is likewise suspect.
-     Apply buttons must be hidden for values that fail. */
+     Apply buttons must be hidden for values that fail.
+     v3.9: an entry with efficiency over 100% may still be ADDED as a
+     pure record (with a warning), but it must not feed SoH either —
+     so sohOk also requires efficiencyOk. */
   function calibrationSanity(opts) {
     var o = opts || {};
     var eff = Number(o.efficiencyPct);
     var soh = Number(o.sohEstimatePct);
     var currentSoh = Number(o.currentSohPct);
     var efficiencyOk = Number.isFinite(eff) && eff > 0 && eff <= 100;
-    var sohOk = Number.isFinite(soh) && soh > 0 && soh <= 100 &&
+    var sohOk = efficiencyOk && Number.isFinite(soh) && soh > 0 &&
+      soh <= 100 &&
       (!Number.isFinite(currentSoh) || Math.abs(soh - currentSoh) <= 15);
     return { efficiencyOk: efficiencyOk, sohOk: sohOk,
       ok: efficiencyOk && (!Number.isFinite(soh) || sohOk) };
@@ -1103,12 +1214,88 @@
     return Number.isFinite(n) ? Math.round(n * 100) / 100 : value;
   }
 
-  /* v3.1: build stamp YYYYMMDD-MM-mm-revRR (major/minor/rev 2-digit). */
+  /* v3.9: implied efficiency of one calibration entry, for the
+     live >100% warning on the Add-entry form. Returns null when it
+     cannot be worked out (no start %, no charger kWh, no gain). */
+  function calibrationEntryEfficiency(opts) {
+    var o = opts || {};
+    // Number(null) is 0, so null/blank must become NaN explicitly.
+    function num(v) {
+      return v === null || v === undefined || v === '' ? NaN : Number(v);
+    }
+    var startPct = num(o.startPct);
+    var pct = num(o.pct);
+    var kwh = num(o.chargerKwh);
+    var usable = num(o.usableKwh);
+    if (!Number.isFinite(startPct) || !Number.isFinite(pct) ||
+        !(kwh > 0) || !(usable > 0) || !(pct > startPct)) return null;
+    return (((pct - startPct) / 100) * usable / kwh) * 100;
+  }
+
+  /* v3.9 odometer summary (History top). Record only: this never
+     feeds consumption/efficiency/SoH. initial = {km, dateMs} from
+     Settings (either may be unset -> {ok:false}); records carry an
+     optional odometerKm (Finish review / History edit / CSV).
+     Latest = newest reading on/after the initial date. Days owned
+     counts calendar days from the initial date to the latest
+     reading's date, or to today when there is no later reading yet
+     (labelled via daysTo). A latest reading below the initial one
+     is flagged (negative) instead of showing a negative total. */
+  function odometerSummary(initial, records, nowMs) {
+    // Number(null) is 0 — a blank odometer must stay unset/null,
+    // never become a fake 0 km reading.
+    function num(v) {
+      return v === null || v === undefined || v === '' ? NaN : Number(v);
+    }
+    var initKm = initial ? num(initial.km) : NaN;
+    var initMs = initial ? num(initial.dateMs) : NaN;
+    if (!Number.isFinite(initKm) || initKm < 0 ||
+        !Number.isFinite(initMs)) {
+      return { ok: false, reason: 'unset' };
+    }
+    function dayStart(ms) {
+      var d = new Date(ms);
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    }
+    var initDay = dayStart(initMs);
+    var latest = null;
+    (Array.isArray(records) ? records : []).forEach(function (r) {
+      if (!r) return;
+      var km = num(r.odometerKm);
+      var at = num(r.endMs !== null && r.endMs !== undefined
+        ? r.endMs : r.startMs);
+      if (!Number.isFinite(km) || km < 0 || !Number.isFinite(at)) return;
+      if (dayStart(at) < initDay) return; // before the initial date
+      if (!latest || at > latest.atMs ||
+          (at === latest.atMs && km > latest.km)) {
+        latest = { km: km, atMs: at };
+      }
+    });
+    var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    if (!latest) {
+      return { ok: true, initialKm: initKm, initialDateMs: initMs,
+        latestKm: null, latestAtMs: null, totalKm: null,
+        negative: false,
+        daysOwned: Math.max(0,
+          Math.round((dayStart(now) - initDay) / 86400000)),
+        daysTo: 'today' };
+    }
+    var total = latest.km - initKm;
+    return { ok: true, initialKm: initKm, initialDateMs: initMs,
+      latestKm: latest.km, latestAtMs: latest.atMs,
+      totalKm: total >= 0 ? total : null, negative: total < 0,
+      daysOwned: Math.max(0,
+        Math.round((dayStart(latest.atMs) - initDay) / 86400000)),
+      daysTo: 'latest' };
+  }
+
+  /* Build stamp YYYYMMDD-MM-mm-rRR (major/minor/rev 2-digit;
+     v3.8 shortened the old -revRR suffix to -rRR). */
   function buildStamp(dateMs, major, minor, rev) {
     var d = new Date(dateMs);
     function p2(n) { return String(n).padStart(2, '0'); }
     return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) +
-      '-' + p2(major) + '-' + p2(minor) + '-rev' + p2(rev);
+      '-' + p2(major) + '-' + p2(minor) + '-r' + p2(rev);
   }
 
 
@@ -1380,6 +1567,10 @@
 
   return {
     PLANS: PLANS,
+    PROVIDERS: PROVIDERS,
+    CAR_MODELS: CAR_MODELS,
+    carModelById: carModelById,
+    planFor: planFor,
     DEFAULTS: DEFAULTS,
     calculate: calculate,
     costForWindow: costForWindow,
@@ -1394,6 +1585,8 @@
     validate: validate,
     overtimeCost: overtimeCost,
     calibrationSanity: calibrationSanity,
+    calibrationEntryEfficiency: calibrationEntryEfficiency,
+    odometerSummary: odometerSummary,
     fmtPct: fmtPct,
     roundPct: roundPct,
     buildStamp: buildStamp,
