@@ -406,17 +406,23 @@ input[type="range"] {
 }
 .tb-overtime-note { color: var(--error); font-weight: 700; margin-bottom: 4px; }
 
-/* v3.8: Calc time fields (Start at / Finish by / Start + Finish
-   finish) — date on the first row, the time picker on a second
-   row at full width, so the combined Timeline+Wheel panel is
-   never squeezed beside the date. Other pages keep the
-   side-by-side row. */
-.calc-timepicker .timepicker-row { grid-template-columns: 1fr; }
-.calc-timepicker .timepicker-row label { width: 100%; }
-.calc-timepicker .timepicker-row .combined-picker {
+/* v3.8 Calc / v4.1r5 all pages: time fields — date on the
+   first row, the time picker on its own second row at full
+   width, so the combined Timeline+Wheel panel is never
+   squeezed beside the date (ken 2026-12-23: Finish review
+   Actual end time did not open on a new line). Applies to
+   Calc, Charge, Finish review, History edit and Calibration
+   alike; scoped to .timepicker so timer slots, amps chips
+   and EV vs Petrol steppers are untouched. */
+.timepicker .timepicker-row { grid-template-columns: 1fr; }
+.timepicker .timepicker-row label { width: 100%; }
+.timepicker .timepicker-row .combined-picker {
   width: 100%; min-width: 0; margin-top: 6px;
+  grid-column: 1 / -1;
 }
-.calc-timepicker .picker-compact { width: 100%; }
+.timepicker .combined-picker.open { width: 100%; }
+.timepicker .picker-compact { width: 100%; }
+.timepicker .picker-panel { width: 100%; }
 
 /* v3.8: Calibration page time picker is wheel-only — no timeline,
    tariff/temperature bar, scale, legend or band label (the entry
@@ -429,6 +435,19 @@ input[type="range"] {
 .combined-picker.wheel-only .picker-scale,
 .combined-picker.wheel-only .picker-legend { display: none !important; }
 
+/* v4.1r4: Finish review Actual end time — wheel + plain
+   timeline, no price guide. Scoped to this picker variant so
+   other pages' buttons/steppers/timelines are untouched. */
+.combined-picker.plain-timeline .picker-timeline {
+  background: var(--chip);
+}
+.combined-picker.plain-timeline .picker-plain-track {
+  flex: 1; height: 100%; background: var(--chip);
+}
+.combined-picker.plain-timeline .picker-band,
+.combined-picker.plain-timeline .picker-temp-strip,
+.combined-picker.plain-timeline .picker-legend { display: none !important; }
+
 /* v3.8: plan select locked to Custom flat rate while the Custom
    provider is chosen in Settings. */
 select:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -437,3 +456,160 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
    Sessions/Wall/Cost + Monthly totals at the top). */
 #historyOdometer .monthly-heading { margin-top: 4px; }
 #historyOdometer .kv b { overflow-wrap: anywhere; }
+
+/* v3.10: shared Start + Finish timeline — one 24h tariff bar,
+   bright inside the window, dim outside, vertical bar handles
+   (Start blue / Finish purple), hatched ⊘ outside followed
+   car-timer windows. Full-width so handles are easy to drag. */
+.shared-window { margin: 10px 0; }
+.shared-window-fields { display: flex; gap: 8px; margin-bottom: 10px; }
+.shared-field {
+  flex: 1; min-width: 0; padding: 10px; border-radius: 12px;
+  display: flex; flex-direction: column; gap: 2px; align-items: center;
+}
+.shared-field b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+#sharedStartBtn.selected { border: 2px solid #1565c0; }
+#sharedFinishBtn.selected { border: 2px solid #6a1b9a; }
+.shared-window-bar {
+  position: relative; height: 58px; border-radius: 10px;
+  overflow: hidden; touch-action: none; cursor: pointer;
+  border: 1px solid var(--border);
+}
+.shared-seg { position: absolute; top: 0; bottom: 0; }
+.shared-dim {
+  position: absolute; top: 0; bottom: 0;
+  background: rgba(20, 20, 20, 0.62); pointer-events: none;
+}
+.shared-hatch {
+  position: absolute; top: 0; bottom: 0; pointer-events: none;
+  background: repeating-linear-gradient(45deg,
+    rgba(17,19,24,.85) 0 6px, rgba(58,63,71,.85) 6px 12px);
+  color: #fff; display: flex; align-items: center;
+  justify-content: center; font-size: .9rem;
+}
+.shared-handle {
+  position: absolute; top: 3px; bottom: 3px; width: 14px;
+  border-radius: 7px; background: #fff; transform: translateX(-50%);
+  box-shadow: 0 1px 5px rgba(0,0,0,.5); pointer-events: none;
+}
+.shared-handle-start { border: 3px solid #1565c0; }
+.shared-handle-finish { border: 3px solid #6a1b9a; }
+.shared-handle.selected { width: 18px; }
+.shared-window-info { text-align: center; margin-top: 8px; }
+.shared-wheels { margin-top: 4px; }
+
+/* v3.11: tariff-segment boundary time labels under the timeline */
+.tb-boundaries { position: relative; height: 18px; margin-top: 3px;
+  color: var(--muted); font-size: 0.72rem;
+  font-variant-numeric: tabular-nums; }
+.tb-boundaries-2row { height: 33px; }
+.tb-boundary { position: absolute; transform: translateX(-50%);
+  white-space: nowrap; }
+.tb-boundary::before { content: ""; position: absolute; left: 50%;
+  top: -3px; width: 1px; height: 3px; background: var(--muted); }
+.tb-boundary-first { transform: none; }
+.tb-boundary-first::before { left: 0; }
+.tb-boundary-last { transform: translateX(-100%); }
+.tb-boundary-last::before { left: auto; right: 0; }
+.tb-boundary-finish { font-weight: 700; }
+
+/* v3.11: History statistics */
+.stats-controls { gap: 6px; margin: 8px 0; }
+.stats-chip.selected { background: var(--accent);
+  color: var(--accent-text); border-color: transparent; }
+.stats-chart { width: 100%; height: auto; display: block;
+  margin: 6px 0; }
+.stats-bar { fill: var(--accent); }
+.stats-line { fill: none; stroke: var(--accent); stroke-width: 2.5;
+  stroke-linejoin: round; stroke-linecap: round; }
+.stats-dot { fill: var(--accent); }
+.stats-baseline { stroke: var(--border); stroke-width: 1; }
+.stats-axis { fill: var(--muted); font-size: 10px;
+  font-variant-numeric: tabular-nums; }
+
+/* v3.11: Settings timer shared sliders reuse .shared-window;
+   selected field outline matches Calc Start/Finish colours. */
+.settings-timer { margin: 14px 0 18px; }
+.settings-timer .shared-field.selected:first-child {
+  border: 2px solid #1565c0; }
+.settings-timer .shared-field.selected:last-child {
+  border: 2px solid #6a1b9a; }
+
+/* v4.0 EV vs Petrol: portrait stacked, landscape side-by-side */
+.cmp-cols{display:flex;flex-direction:column;gap:12px}
+@media (orientation:landscape) and (min-width:640px){
+  .cmp-cols{flex-direction:row}
+  .cmp-col{flex:1;min-width:0}
+}
+.cmp-col{border:1px solid var(--border,#8884);border-radius:12px;padding:10px}
+.cmp-field{margin:10px 0}
+.cmp-field label{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.cmp-field select{max-width:46%}
+.cmp-slider{display:flex;align-items:center;gap:6px}
+.cmp-slider input[type=range]{flex:1;min-width:0}
+.cmp-slider input[type=number]{width:76px}
+.cmp-step{flex:0 0 34px;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;font-size:1.05rem;line-height:1;display:grid;place-items:center}
+.cmp-bar-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.cmp-bar-row .cmp-bar-label{width:64px;flex:none}
+.cmp-bar-track{flex:1;background:#8883;border-radius:6px;height:20px;min-width:0}
+.cmp-bar{height:20px;border-radius:6px}
+.cmp-bar-ev{background:#2e7d32}.cmp-bar-petrol{background:#c62828}
+.cmp-bar-val{width:82px;text-align:right;flex:none}
+.cmp-optional{margin:12px 0}
+/* v4.0: six tabs */
+.tabs .tab{padding:10px 1px;font-size:0.78rem}
+
+/* v4.1: Timer 1 / Timer 2 tick boxes replace the Follow/Ignore
+   radios. The tick row uses the same 4-column geometry as the
+   timer-times row below it (flex slots, 6px gap), so the Timer 1
+   tick aligns with the Timer 1 start slot (column 1) and the
+   Timer 2 tick aligns with the Timer 2 start slot (column 3) at
+   phone width. Labels may overflow into the empty end columns
+   but never past the fieldset, so no horizontal page overflow. */
+.timer-tick-row {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 6px; margin: 6px 0 2px; min-width: 0;
+}
+.timer-tick {
+  margin: 0; min-width: 0; white-space: nowrap;
+  font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  display: flex; align-items: center; gap: 4px;
+}
+.timer-tick input { display: inline; width: auto; margin: 0; flex: none; }
+.timer-tick-1 { grid-column: 1; }
+.timer-tick-2 { grid-column: 3; }
+/* Red timer warning: Timer 1 and Timer 2 wording are separate
+   paragraphs inside the warning box. */
+.timer-warning p { margin: 6px 0; }
+.timer-warning p:first-child { margin-top: 8px; }
+
+/* v4.1: History-top Mileage card (this week / month / year +
+   average per day; estimated spans labelled est.) */
+.mileage-card {
+  border: 1px solid var(--accent); border-radius: 12px;
+  background: var(--chip); padding: 12px 14px; margin: 10px 0 14px;
+}
+.mileage-card h3 { margin: 0 0 8px; font-size: 1rem; }
+.mileage-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 8px; text-align: center;
+}
+.mileage-grid span { display: block; font-size: 0.8rem; color: var(--muted); }
+.mileage-grid strong {
+  display: block; font-size: 1.15rem; margin-top: 2px;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.mileage-grid small { display: block; color: var(--muted); font-size: 0.72rem; }
+.mileage-avg { margin: 8px 0 0; font-weight: 600; }
+.mileage-card .hint { margin: 4px 0 0; }
+@media (max-width: 420px) { .mileage-grid strong { font-size: 1rem; } }
+
+/* v4.1: actual charge speed row in the Live panel */
+.live-actual-rate { margin-top: 8px; text-align: left; }
+
+/* v4.2 amps buttons + read-only timer times */
+.amps-block { margin: 10px 0; }
+.amps-block .field-label { display: block; font-weight: 600; margin-bottom: 6px; }
+.amps-block label { margin-top: 8px; }
+.picker-compact.picker-readonly { opacity: 0.85; }
+.timer-readonly-msg { color: var(--accent); font-weight: 600; }

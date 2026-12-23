@@ -20,6 +20,6 @@
     "sync": "npx cap sync",
     "test": "node --test tests/calc.test.mjs"
   },
-  "version": "3.9.0",
-  "versionCode": 34
+  "version": "4.1r5",
+  "versionCode": 43
 }

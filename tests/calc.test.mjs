@@ -375,7 +375,7 @@ test('v3.1 fmtPct / roundPct / buildStamp formats', () => {
   assert.equal(EVCalc.roundPct(89.01907758620689), 89.02);
   assert.equal(
     EVCalc.buildStamp(new Date(2026, 11, 18).getTime(), 3, 1, 0),
-    '20261218-03-01-r00'); // v3.8: -revRR shortened to -rRR
+    '20261218-03-01'); // v3.10: base release, no r suffix (never r00)
   assert.equal(
     EVCalc.buildStamp(new Date(2027, 0, 5).getTime(), 3, 10, 2),
     '20270105-03-10-r02');
@@ -848,28 +848,34 @@ test('v3.7 rev02: Result/timeline/timers collapse independently, remembered', ()
   }
   assert.ok(app.includes("COLLAPSE_KEY = 'ev-calc-collapse-v1'"));
   assert.ok(app.includes('saveJson(COLLAPSE_KEY, current)'));
-  // Collapsed timers summary = enabled windows + behaviour / none.
-  assert.ok(app.includes('timersLabel(enabled)'));
-  assert.ok(app.includes("t('noCarTimer')"));
+  // Collapsed timers summary = both timers, windows + tick
+  // behaviour (v4.1 ticks replace Follow/Ignore radios).
+  assert.ok(app.includes('timersLabel(timersOf(page))'));
   // Result body and timeline body are siblings, not nested, so
-  // collapsing one cannot hide the other (Calc card).
+  // collapsing one cannot hide the other (Calc card). v3.10 puts
+  // the Charging timeline ABOVE Result on both pages.
   const calcCard = html.slice(html.indexOf('id="resultCard"'),
     html.indexOf('id="remindBtn"'));
-  assert.ok(calcCard.indexOf('id="calcResultBody"') <
-    calcCard.indexOf('id="calcTimelineToggle"'));
+  assert.ok(calcCard.indexOf('id="calcTimelineToggle"') <
+    calcCard.indexOf('id="calcResultToggle"'));
   assert.ok(calcCard.indexOf('id="calcTimelineBody"') >
     calcCard.indexOf('id="calcTimelineToggle"'));
+  assert.ok(calcCard.indexOf('id="calcResultBody"') >
+    calcCard.indexOf('id="calcResultToggle"'));
+  const chargeCard = html.slice(html.indexOf('id="chargeResultCard"'),
+    html.indexOf('id="chargeBtn"'));
+  assert.ok(chargeCard.indexOf('id="chargeTimelineToggle"') <
+    chargeCard.indexOf('id="chargeResultToggle"'));
 });
 
 test('v3.7 rev02: four timer fields one row, T1 start-end T2 start-end order', () => {
   const html = readWww('index.html');
   const css = readWww('style.css');
   const rows = html.split('class="timer-times-row"').slice(1);
-  assert.equal(rows.length, 3); // Calc, Charge, Settings defaults
+  assert.equal(rows.length, 2); // Calc, Charge (v3.11 Settings = shared sliders)
   const orders = [
     ['calcT1StartHour', 'calcT1EndHour', 'calcT2StartHour', 'calcT2EndHour'],
-    ['ct1StartHour', 'ct1EndHour', 'ct2StartHour', 'ct2EndHour'],
-    ['t1StartHour', 't1EndHour', 't2StartHour', 't2EndHour']
+    ['ct1StartHour', 'ct1EndHour', 'ct2StartHour', 'ct2EndHour']
   ];
   rows.forEach((row, i) => {
     const idx = orders[i].map((id) => row.indexOf('id="' + id + '"'));
@@ -895,16 +901,21 @@ test('v3.7 rev02: slider drag throttles heavy render, label immediate', () => {
   assert.ok(!app.includes("['initialPctRange', 'initialPct', render]"));
 });
 
-test('v3.9: version 3.9.0 / stamp 20261221-03-09-r00', () => {
+test('v4.1r5: version 4.1r5 / stamp 20261223-04-01-r05', () => {
   assert.equal(
-    EVCalc.buildStamp(new Date(2026, 11, 21).getTime(), 3, 9, 0),
-    '20261221-03-09-r00');
-  assert.ok(readWww('index.html').includes('20261221-03-09-r00'));
-  assert.ok(readWww('app.js').includes('3, 9, 0'));
+    EVCalc.buildStamp(new Date(2026, 11, 22).getTime(), 4, 2, 0),
+    '20261222-04-02');
+  assert.equal(
+    EVCalc.buildStamp(new Date(2026, 11, 22).getTime(), 4, 1, 2),
+    '20261222-04-01-r02');
+  assert.ok(readWww('index.html').includes('20261223-04-01-r05'));
+  assert.ok(!readWww('index.html').includes('r00'));
+  assert.ok(readWww('index.html').includes('04-01-r05'));
+  assert.ok(readWww('app.js').includes('4, 1, 5'));
   const pkg = JSON.parse(readFileSync(
     new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.version, '3.9.0');
-  assert.equal(pkg.versionCode, 34);
+  assert.equal(pkg.version, '4.1r5');
+  assert.equal(pkg.versionCode, 43);
 });
 
 test('v3.8 car models: mainstream list, Leaf ZE1 40 default unchanged', () => {
@@ -989,10 +1000,11 @@ test('v3.8 UI: calibration wheel-only, Calc time second row, settings', () => {
   assert.ok(css.includes('.combined-picker.wheel-only .picker-legend'));
   // Item 3: both Calc pickers (Start/Finish + Start+Finish finish)
   // carry calc-timepicker; CSS puts picker full width on row 2.
-  assert.equal(html.split('timepicker calc-timepicker').length - 1, 2);
+  // v3.10 adds the Charge picker too (3 total).
+  assert.equal(html.split('timepicker calc-timepicker').length - 1, 3);
   assert.ok(css.includes(
-    '.calc-timepicker .timepicker-row { grid-template-columns: 1fr; }'));
-  assert.ok(css.includes('.calc-timepicker .picker-compact { width: 100%; }'));
+    '.timepicker .timepicker-row { grid-template-columns: 1fr; }'));
+  assert.ok(css.includes('.timepicker .picker-compact { width: 100%; }'));
   // Item 2: Settings selects + persistence + header feeding.
   for (const id of ['carModel', 'providerId', 'customRateCents']) {
     assert.ok(html.includes('id="' + id + '"'), id);
@@ -1003,8 +1015,9 @@ test('v3.8 UI: calibration wheel-only, Calc time second row, settings', () => {
   assert.ok(app.includes("t('planCustom')")); // header tail
   // Upgrade inference preserves pre-v3.8 tweaked values as Custom.
   assert.ok(app.includes("values.carModel = isLeaf ? 'leaf-ze1-40' : 'custom';"));
-  // Custom plan option on Calc, Charge and History-edit selects.
-  assert.equal(html.split('value="custom" data-i18n="planCustom"').length - 1, 3);
+  // Custom plan option on the shared Settings select and the
+  // History-edit select (v4.1r2: Calc/Charge share one plan).
+  assert.equal(html.split('value="custom" data-i18n="planCustom"').length - 1, 2);
 });
 
 test('v3.9 odometerSummary: unset / latest / none yet / negative', () => {
@@ -1133,4 +1146,483 @@ test('v3.9 UI: rotation, odometer fields, commented totals, cal live', () => {
   assert.ok(app.includes('setInterval(tickCalLiveTime, 1000);'));
   // CSV export carries the new column.
   assert.ok(app.includes('paused_minutes,odometer_km'));
+});
+
+test('v3.10 UI: layout order, battery dropdown, shared timeline, Eco', () => {
+  const html = readWww('index.html');
+  const app = readWww('app.js');
+  const css = readWww('style.css');
+  const orderOf = (page, ids) => {
+    const seg = html.slice(html.indexOf(page));
+    const idx = ids.map((id) => seg.indexOf('id="' + id + '"'));
+    assert.ok(idx.every((v) => v >= 0), ids.join(','));
+    assert.deepEqual([...idx].sort((a, b) => a - b), idx, ids.join('>'));
+  };
+  // v4.2: plan/prep/voltage moved to Settings; Calc + Charge keep
+  // car timer, current, battery, time order.
+  orderOf('id="pageCalculator"', ['calcTimersToggle', 'amps',
+    'initialPct', 'timeLabel']);
+  orderOf('id="pageCharge"', ['chargeTimersToggle', 'cAmps',
+    'cInitialPct', 'cTimeLabel']);
+  orderOf('id="pageSettings"', ['planId', 'prepMinutes',
+    'voltsSelect']);
+  assert.ok(html.includes('id="amps"'));
+  // v4.1r2: ONE shared plan/prep/voltage set, no Charge copies.
+  for (const id of ['cPlanId', 'cPrepMinutes', 'cVoltsSelect',
+    'cVolts']) {
+    assert.ok(!html.includes('id="' + id + '"'), id);
+    assert.ok(!app.includes(id), id);
+  }
+  for (const id of ['planId', 'prepMinutes', 'voltsSelect']) {
+    assert.equal(html.split('id="' + id + '"').length - 1, 1, id);
+  }
+  // Battery capacity: own dropdown + Custom input, persisted,
+  // model auto-fill syncs it, changing it never touches model.
+  for (const id of ['batteryCapacity', 'nominalCustomField',
+    'nominalKwh']) {
+    assert.ok(html.includes('id="' + id + '"'), id);
+  }
+  assert.ok(app.includes("'batteryCapacity'"));
+  assert.ok(app.includes('function populateBatteryCapacities()'));
+  assert.ok(app.includes('function syncBatteryCapacityUI(keepCustom)'));
+  assert.ok(app.includes('BATTERY_PRESETS'));
+  const battChange = app.slice(
+    app.indexOf("$('batteryCapacity').addEventListener"));
+  assert.ok(!battChange.slice(0, 400).includes('carModel'));
+  // Shared Start+Finish timeline: bar handles, dim outside,
+  // hatch, wheel sync, overnight normalize, presets unchanged.
+  for (const id of ['sharedWindowPicker', 'sharedWindowBar',
+    'sharedStartBtn', 'sharedFinishBtn', 'sharedWheelHours',
+    'sharedWheelMins', 'sharedWindowInfo']) {
+    assert.ok(html.includes('id="' + id + '"'), id);
+  }
+  assert.ok(app.includes('function initSharedWindowPicker()'));
+  assert.ok(app.includes('function normalizeWindowFinish()'));
+  assert.ok(app.includes('shared-handle-start'));
+  assert.ok(app.includes('shared-dim'));
+  assert.ok(app.includes('shared-hatch'));
+  assert.ok(css.includes('.shared-window-bar'));
+  assert.ok(css.includes('touch-action: none'));
+  // Calibration defaults Eco; existing-entry edit keeps its mode.
+  assert.ok(app.includes("$('calMode').value = 'eco';"));
+  assert.ok(app.includes(
+    "$('calMode').value = e.mode === 'eco' ? 'eco' : 'non';"));
+  const calModeHtml = html.slice(html.indexOf('id="calMode"'),
+    html.indexOf('id="calType"'));
+  assert.ok(calModeHtml.indexOf('value="eco"') <
+    calModeHtml.indexOf('value="non"'));
+  // Finish review still defaults to last-used mode.
+  assert.ok(app.includes("$('reviewEcoMode').value = lastEcoMode();"));
+});
+
+/* ---- v3.11 History statistics ---- */
+test('historyStats avg cost/km is weighted total cost / total km', () => {
+  const now = at(22, 12);
+  const hist = [
+    // 15 kWh into battery @15kWh/100km = 100 km, $3.00 => 3c/km
+    { startMs: at(20, 23), endMs: at(21, 5), batteryKwh: 15,
+      wallKwh: 16.7, costDollars: 3 },
+    // 7.5 kWh = 50 km, $3.00 => 6c/km; weighted avg = 600c/150km=4
+    { startMs: at(21, 23), endMs: at(22, 2), batteryKwh: 7.5,
+      wallKwh: 8.3, costDollars: 3 }
+  ];
+  const s = EVCalc.historyStats({ history: hist,
+    consumptionKwhPer100km: 15, metric: 'costPerKm',
+    timeframe: 'week', nowMs: now });
+  approx(s.avgCostPerKmCents, 4);
+  approx(s.totalKmAdded, 150);
+  assert.equal(s.sessions, 2);
+  assert.equal(s.buckets.length, 7);
+  const vals = s.buckets.filter(b => b.value !== null)
+    .map(b => Math.round(b.value * 100) / 100);
+  assert.deepEqual(vals, [3, 6]);
+});
+
+test('historyStats timeframes bucket counts + all monthly', () => {
+  const now = at(22, 12);
+  const hist = [{ startMs: new Date(2026, 8, 10).getTime(),
+    batteryKwh: 15, costDollars: 3 }];
+  for (const [tf, n] of [['week', 7], ['month', 10], ['year', 12]]) {
+    const s = EVCalc.historyStats({ history: hist, metric: 'costPerKm',
+      timeframe: tf, nowMs: now });
+    assert.equal(s.buckets.length, n, tf);
+  }
+  const all = EVCalc.historyStats({ history: hist,
+    metric: 'costPerKm', timeframe: 'all', nowMs: now });
+  assert.equal(all.buckets.length, 4); // Sep, Oct, Nov, Dec 2026
+  approx(all.buckets[0].value, 3);
+});
+
+test('historyStats SoH / mileage / range points + sanity filters', () => {
+  const now = at(22, 12);
+  const hist = [
+    { startMs: at(18, 23), endMs: at(19, 5), batteryKwh: 15,
+      costDollars: 3, calibratedSohPct: 87.5, odometerKm: 70100,
+      finalPct: 80, rangeLeftKm: 176 },
+    { startMs: at(20, 23), endMs: at(21, 5), batteryKwh: 15,
+      costDollars: 3, calibratedSohPct: 200, odometerKm: null }
+  ];
+  const cal = [
+    { atMs: at(19, 6), pct: 80, rangeKm: 180, mode: 'eco' },
+    { atMs: at(20, 6), pct: 50, rangeKm: 999, mode: 'none' }
+  ];
+  const soh = EVCalc.historyStats({ history: hist, calibration: cal,
+    metric: 'soh', timeframe: 'all', nowMs: now,
+    nominalKwh: 40, usableKwh: 36.8, efficiencyPct: 90 });
+  assert.deepEqual(soh.points.map(p => p.value), [87.5]);
+  const miles = EVCalc.historyStats({ history: hist,
+    metric: 'mileage', timeframe: 'all', nowMs: now,
+    initialOdometer: { km: 69500, dateMs: at(17, 9) } });
+  assert.deepEqual(miles.points.map(p => p.value), [69500, 70100]);
+  const r80 = EVCalc.historyStats({ history: hist, calibration: cal,
+    metric: 'range80', timeframe: 'all', nowMs: now });
+  // 176/80*80=176 and 180/80*80=180; mode none excluded
+  assert.deepEqual(r80.points.map(p => p.value), [176, 180]);
+  const r100 = EVCalc.historyStats({ history: hist, calibration: cal,
+    metric: 'range100', timeframe: 'all', nowMs: now });
+  assert.deepEqual(r100.points.map(p => Math.round(p.value)), [220, 225]);
+});
+
+test('v3.11 UI wiring: stats, boundary labels, settings sliders, temp order', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../www/index.html',
+    import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../www/app.js',
+    import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../www/style.css',
+    import.meta.url), 'utf8');
+  assert.ok(html.includes('id="historyStats"'));
+  assert.ok(app.includes('function renderHistoryStats(history)'));
+  assert.ok(app.includes('tb-boundaries'));
+  assert.ok(css.includes('.tb-boundary'));
+  for (const id of ['setT1Bar', 'setT2Bar', 'setT1WheelHours',
+    'setT2WheelMins', 't1StartHour', 't2EndMinute']) {
+    assert.ok(html.includes('id="' + id + '"'), id);
+  }
+  assert.ok(app.includes('function initSettingsTimers()'));
+  assert.ok(app.includes('/^t[12](Start|End)Hour$/'));
+  // Temperature guidance above Electricity plan on Calc page,
+  // and (v4.1) above the plan on the Charge page too.
+  assert.ok(html.indexOf('id="tempCardCalc"') <
+    html.indexOf('id="calcTimersToggle"'));
+  assert.ok(html.indexOf('id="tempCardCharge"') <
+    html.indexOf('id="chargeTimersToggle"'));
+  assert.ok(html.includes('20261223-04-01-r05')); assert.ok(!html.toLowerCase().includes('pre01'));
+});
+
+test('v4.0 compareEvPetrol: blended price, saving, CO2, payback', () => {
+  const r = EVCalc.compareEvPetrol({
+    evKwhPer100km: 16, homePct: 90, homeCentsPerKwh: 20,
+    publicCentsPerKwh: 60, petrolLPer100km: 8,
+    petrolDollarsPerL: 1.7, yearlyKm: 20000,
+    evMaintYearly: 200, petrolMaintYearly: 600,
+    priceDiffDollars: 5000
+  });
+  approx(r.blendedCentsPerKwh, 24);
+  approx(r.evPer100, 3.84);
+  approx(r.petrolPer100, 13.6);
+  approx(r.evYearly, 968);
+  approx(r.petrolYearly, 3320);
+  approx(r.savingYearly, 2352);
+  approx(r.evCo2Per100, 8.16);
+  approx(r.petrolCo2Per100, 18.48);
+  approx(r.paybackYears, 5000 / 2352);
+  const noPay = EVCalc.compareEvPetrol({ priceDiffDollars: 0 });
+  assert.equal(noPay.paybackYears, null);
+});
+
+/* ---- v4.1 charge %/hr + mileage + timer ticks + tab order ---- */
+test('v4.1 chargeRatePctPerHour: formula, cap, nonsense guards', () => {
+  // 15A x 240V = 3.6kW wall, 90% eff, 36.8kWh usable => 8.80%/hr
+  approx(EVCalc.chargeRatePctPerHour({
+    amps: 15, volts: 240, efficiencyPct: 90, usableKwh: 36.8,
+    capKw: 6.6 }), 3.24 / 36.8 * 100);
+  // Car AC cap wins over amps x volts (32A would be 7.68kW).
+  approx(EVCalc.chargeRatePctPerHour({
+    amps: 32, volts: 240, efficiencyPct: 90, usableKwh: 34.8,
+    capKw: 6.6 }), 6.6 * 0.9 / 34.8 * 100);
+  // nominal x SoH route to usable capacity.
+  approx(EVCalc.chargeRatePctPerHour({
+    amps: 10, volts: 240, efficiencyPct: 90, nominalKwh: 40,
+    sohPct: 87 }), 2.4 * 0.9 / 34.8 * 100);
+  for (const bad of [
+    { amps: 0, volts: 240, efficiencyPct: 90, usableKwh: 36.8 },
+    { amps: 15, volts: 0, efficiencyPct: 90, usableKwh: 36.8 },
+    { amps: 15, volts: 240, efficiencyPct: 101, usableKwh: 36.8 },
+    { amps: 15, volts: 240, efficiencyPct: 90, usableKwh: 0 },
+    { amps: 15, volts: 240, efficiencyPct: 90, usableKwh: null },
+    { amps: 500, volts: 1000, efficiencyPct: 100, usableKwh: 10 },
+    {}, null, undefined
+  ]) assert.equal(EVCalc.chargeRatePctPerHour(bad), null);
+  // calculate() carries the same estimated rate.
+  const r = EVCalc.calculate({
+    initialPct: 30, targetPct: 80, amps: 15, volts: 240,
+    nominalKwh: 40, sohPct: 92, efficiencyPct: 90, capKw: 6.6,
+    planId: 'ev', mode: 'start', timeMs: at(17, 23)
+  });
+  approx(r.chargeRatePctPerHour, 3.24 / 36.8 * 100);
+});
+
+test('v4.1 actualChargeRatePctPerHour: Log % gain, guards', () => {
+  approx(EVCalc.actualChargeRatePctPerHour({
+    fromPct: 30, toPct: 40, chargingMs: 3600000 }), 10);
+  // Taper shows: later segment slower than the first.
+  const early = EVCalc.actualChargeRatePctPerHour({
+    fromPct: 30, toPct: 50, chargingMs: 2 * 3600000 });
+  const late = EVCalc.actualChargeRatePctPerHour({
+    fromPct: 80, toPct: 90, chargingMs: 2 * 3600000 });
+  assert.ok(late < early);
+  for (const bad of [
+    { fromPct: 30, toPct: 31, chargingMs: 60000 },     // too short
+    { fromPct: 40, toPct: 40, chargingMs: 3600000 },   // no gain
+    { fromPct: 50, toPct: 40, chargingMs: 3600000 },   // backwards
+    { fromPct: 30, toPct: 101, chargingMs: 3600000 },  // over full
+    { fromPct: null, toPct: 40, chargingMs: 3600000 },
+    {}, null
+  ]) assert.equal(EVCalc.actualChargeRatePctPerHour(bad), null);
+});
+
+test('v4.1 mileageSummary: odometer week/month/year + avg/day', () => {
+  const d = (day, h = 12) => new Date(2026, 11, day, h).getTime();
+  // Tue 22 Dec 2026; initial 1 Dec, latest reading 22 Dec 05:00.
+  const hist = [{ startMs: d(21, 23), endMs: d(22, 5),
+    batteryKwh: 15, odometerKm: 70405 }];
+  const sum = EVCalc.mileageSummary({
+    initialOdometer: { km: 70000, dateMs: d(1) }, history: hist,
+    consumptionKwhPer100km: 15, nowMs: d(22) });
+  approx(sum.month.km, 405);
+  assert.equal(sum.month.estimated, false);
+  approx(sum.year.km, 405);
+  // Week (Mon 21 Dec) straddles the segment: time-allocated, est.
+  assert.ok(sum.week.km > 0 && sum.week.km < 405);
+  assert.equal(sum.week.estimated, true);
+  // Avg/day from year clipped to initial date (21 days to 22 Dec).
+  approx(sum.avgPerDay, 405 / 21, 0.01);
+  assert.equal(sum.avgBasis, 'year');
+  assert.equal(sum.avgEstimated, false);
+});
+
+test('v4.1 mileageSummary: est. spans, sparse and missing data', () => {
+  const d = (day, h = 12) => new Date(2026, 11, day, h).getTime();
+  // No odometer at all: charging-energy estimate, marked est.
+  const est = EVCalc.mileageSummary({
+    history: [{ startMs: d(21, 23), batteryKwh: 15 }],
+    consumptionKwhPer100km: 15, nowMs: d(22) });
+  approx(est.week.km, 100); // 15kWh / 15kWh-per-100km
+  assert.equal(est.week.estimated, true);
+  // Nothing at all: null, never a fake 0.
+  const none = EVCalc.mileageSummary({ history: [], nowMs: d(22) });
+  assert.equal(none.week.km, null);
+  assert.equal(none.avgPerDay, null);
+  // Initial only, charges after it: tail estimated from energy.
+  const tail = EVCalc.mileageSummary({
+    initialOdometer: { km: 70000, dateMs: d(1) },
+    history: [{ startMs: d(10, 23), batteryKwh: 15 },
+      { startMs: d(20, 23), batteryKwh: 15 }],
+    consumptionKwhPer100km: 15, nowMs: d(22) });
+  approx(tail.month.km, 200);
+  assert.equal(tail.month.estimated, true);
+  // Decreasing reading dropped, does not poison totals.
+  const typo = EVCalc.mileageSummary({
+    initialOdometer: { km: 70000, dateMs: d(1) },
+    history: [{ startMs: d(10), endMs: d(10), odometerKm: 70200 },
+      { startMs: d(20), endMs: d(20), odometerKm: 69000 }],
+    consumptionKwhPer100km: 15, nowMs: d(22) });
+  approx(typo.month.km, 200);
+  assert.equal(typo.month.estimated, true); // stale tail
+});
+
+test('v4.1 UI: timer ticks, Settings last, temp order, mileage', () => {
+  const html = readWww('index.html');
+  const app = readWww('app.js');
+  const css = readWww('style.css');
+  // Follow/Ignore radios gone; Timer 1/2 tick boxes on both pages.
+  assert.ok(!html.includes('BehaviourBox'));
+  assert.ok(!html.includes('value="follow"'));
+  assert.ok(!html.includes('value="ignore"'));
+  for (const id of ['calcTimer1Enabled', 'calcTimer2Enabled',
+    'carTimer1Enabled', 'carTimer2Enabled']) {
+    assert.ok(html.includes('id="' + id + '"'), id);
+  }
+  assert.equal(html.split('class="timer-tick-row"').length - 1, 2);
+  // Timer 2 tick in column 3 = Timer 2 start slot column.
+  assert.ok(css.includes('.timer-tick-2 { grid-column: 3; }'));
+  assert.ok(css.includes('grid-template-columns: repeat(4, 1fr)'));
+  // Migration: ticked only if enabled AND Follow.
+  assert.ok(app.includes('timerTickFromState'));
+  assert.ok(app.includes("return !!st.enabled && beh !== 'ignore';"));
+  // Red warning: separate paragraphs per timer.
+  assert.ok(app.includes('function timerWarningParagraphs'));
+  assert.ok(app.includes("'<p>' + escapeHtml(para) + '</p>'"));
+  assert.ok(html.includes('id="calcTimerWarning" class="error timer-warning"'));
+  assert.ok(html.includes('id="timerWarning" class="error timer-warning"'));
+  // Settings tab last; remembered page stored by id.
+  const tabs = ['tabCalculator', 'tabCharge', 'tabHistory',
+    'tabCalibration', 'tabCompare', 'tabSettings']
+    .map((id) => html.indexOf('id="' + id + '"'));
+  assert.deepEqual([...tabs].sort((a, b) => a - b), tabs);
+  assert.ok(app.includes("PAGE_KEY = 'ev-calc-last-page-v1'"));
+  assert.ok(app.includes('OLD_PAGE_IDS'));
+  // Charge temperature above Electricity plan, like Calc.
+  assert.ok(html.indexOf('id="tempCardCharge"') <
+    html.indexOf('id="pageSettings"'));
+  // Mileage card + charge speed wiring, trilingual keys.
+  assert.ok(html.includes('id="historyMileage"'));
+  assert.ok(html.includes('id="liveActualRate"'));
+  assert.ok(app.includes('function renderHistoryMileage(history)'));
+  assert.ok(app.includes('function chargeSpeedRowHtml(r)'));
+  for (const key of ['chargeSpeedEst', 'liveActualRate',
+    'mileageTitle', 'mileageWeek', 'mileageNoData']) {
+    assert.equal(app.split(key + ':').length - 1, 3, key);
+  }
+});
+
+
+test('v4.2 UI: presets, Settings move, readonly timers, amps buttons', () => {
+  const html = readWww('index.html');
+  const app = readWww('app.js');
+  for (const t of ['21:10', '23:10', '09:10']) {
+    assert.ok(html.includes('data-preset="' + t + '"'), t);
+    assert.ok(html.includes('data-cpreset="' + t + '"'), t);
+  }
+  assert.ok(!html.includes('data-preset="21:05"'));
+  // Plan/prep/voltage only inside Settings page segment.
+  const calc = html.slice(html.indexOf('id="pageCalculator"'),
+    html.indexOf('id="pageCharge"'));
+  const charge = html.slice(html.indexOf('id="pageCharge"'),
+    html.indexOf('id="pageHistory"'));
+  for (const id of ['planId', 'prepMinutes', 'voltsSelect', 'volts']) {
+    assert.ok(!calc.includes('id="' + id + '"'), id);
+  }
+  for (const id of ['planId', 'prepMinutes', 'voltsSelect',
+    'volts', 'cPlanId', 'cPrepMinutes', 'cVoltsSelect', 'cVolts']) {
+    assert.ok(!charge.includes('id="' + id + '"'), id);
+  }
+  const settings = html.slice(html.indexOf('id="pageSettings"'),
+    html.indexOf('id="pageCalibration"'));
+  for (const id of ['planId', 'prepMinutes', 'voltsSelect']) {
+    assert.ok(settings.includes('id="' + id + '"'), id);
+    assert.equal(settings.split('id="' + id + '"').length - 1, 1, id);
+  }
+  assert.ok(settings.includes('data-i18n="chargingSetup"'));
+  assert.equal((app.match(/chargingSetup:/g) || []).length, 3);
+  assert.ok(!app.includes('calcSetup'));
+  assert.ok(!app.includes('chargeSetup'));
+  // EV vs Petrol steppers: round, unsqueezed (padding/min-height
+  // reset so the global button style cannot deform them), and
+  // amps chips keep their own class.
+  const css = readWww('style.css');
+  const step = css.match(/\.cmp-step\{[^}]*\}/)[0];
+  for (const decl of ['width:34px', 'height:34px',
+    'min-height:34px', 'padding:0', 'border-radius:50%',
+    'flex:0 0 34px']) {
+    assert.ok(step.includes(decl), decl);
+  }
+  assert.ok(css.includes('.chip.selected'));
+  // Amps chips 6-32 + Other textbox both pages.
+  for (const a of [6, 8, 10, 13, 15, 16, 20, 25, 32]) {
+    assert.ok(html.includes('data-amps="' + a + '"'), 'amps ' + a);
+    assert.ok(html.includes('data-camps="' + a + '"'), 'camps ' + a);
+  }
+  assert.ok(html.includes('data-amps-other'));
+  assert.ok(html.includes('data-camps-other'));
+  assert.ok(html.includes('id="ampsOtherField"'));
+  assert.ok(html.includes('id="cAmpsOtherField"'));
+  assert.ok(app.includes('function syncAmpsUI(page)'));
+  assert.ok(app.includes('AMP_PRESETS = [6, 8, 10, 13, 15, 16, 20, 25, 32]'));
+  // Timer times read-only with tap message, trilingual.
+  assert.ok(app.includes('readOnlyTimer'));
+  assert.ok(html.includes('id="calcTimerReadonlyMsg"'));
+  assert.ok(html.includes('id="chargeTimerReadonlyMsg"'));
+  assert.equal((app.match(/timerReadonlyMsg:/g) || []).length, 3);
+  assert.equal((app.match(/ampsOther:/g) || []).length, 3);
+});
+
+test('v4.1r3 Settings test push wiring', () => {
+  const html = readWww('index.html');
+  const app = readWww('app.js');
+  assert.ok(html.includes('id="testPushDelaySec"'));
+  assert.ok(html.includes('value="5"'));
+  assert.ok(html.includes('id="testPushBtn"'));
+  assert.ok(html.includes('id="testPushStatus"'));
+  assert.ok(html.includes('id="testPushType"'));
+  for (const v of ['prep','start','finish','milestone','temp','status']) {
+    assert.ok(html.includes('value="' + v + '"'), v);
+  }
+  assert.ok(app.includes('TEST_NOTIF_ID = 1008'));
+  assert.ok(app.includes('async function sendTestPush()'));
+  assert.ok(app.includes("$('testPushBtn').addEventListener('click', sendTestPush)"));
+  // Same channel/mechanism as finish/reminder alerts.
+  const fn = app.slice(app.indexOf('async function sendTestPush()'),
+    app.indexOf('async function scheduleReminders()'));
+  assert.ok(fn.includes("notif.channelId = 'ev-charge-reminders'"));
+  assert.ok(fn.includes("notif.channelId = 'ev-charge-status'"));
+  assert.ok(fn.includes('notif.ongoing = true'));
+  assert.ok(fn.includes('notif.silent = true'));
+  assert.ok(fn.includes('allowWhileIdle: true'));
+  assert.ok(fn.includes('ensureReminderChannel(ln)'));
+  assert.ok(fn.includes('window.alert')); // web in-page fallback
+  for (const k of ['testPush:', 'testPushDelay:', 'testPushBtn:',
+    'testPushTitle:', 'testPushScheduled:', 'testPushType:\'',
+    'testTypePrep:', 'testTypeStatus:']) {
+    assert.equal((app.match(new RegExp(k, 'g')) || []).length, 3, k);
+  }
+  assert.equal(EVCalc.buildStamp(new Date(2026, 11, 23).getTime(), 4, 1, 3),
+    '20261223-04-01-r03');
+});
+
+test('v4.1r4 Finish review Actual end: wheel + plain timeline, no price guide', () => {
+  const app = readWww('app.js');
+  const css = readWww('style.css');
+  // Only reviewEndHour gets the plain-timeline variant.
+  assert.ok(app.includes("var plainTimeline = hourEl.id === 'reviewEndHour';"));
+  assert.ok(app.includes("' plain-timeline'"));
+  assert.ok(app.includes('picker-plain-track'));
+  // Panel for plain variant: timeline + scale, no band/legend/temp.
+  const panelFn = app.slice(app.indexOf('panel.innerHTML ='),
+    app.indexOf('wrap.appendChild(btn);'));
+  assert.ok(panelFn.includes('plainTimeline ?'));
+  assert.ok(panelFn.indexOf('plainTimeline ?') <
+    panelFn.indexOf('picker-band'));
+  // Sync: plain track + handle, no tariff colour on button/big,
+  // legend/temp guarded off for plain.
+  assert.ok(app.includes('(wheelOnly || plainTimeline)'));
+  assert.ok(app.includes('if (legend) legend.innerHTML = legendHtml;'));
+  assert.ok(app.includes("plainTimeline: plainTimeline"));
+  // Wheel + timeline both still wired (shared combined picker):
+  // wheel scroll -> setMins, timeline pointer -> setMins.
+  assert.ok(app.includes('wheelH.addEventListener'));
+  assert.ok(app.includes("timeline.addEventListener('pointerdown'"));
+  // CSS scoped to the variant; no global button/stepper changes.
+  assert.ok(css.includes('.combined-picker.plain-timeline .picker-timeline'));
+  assert.ok(css.includes('.combined-picker.plain-timeline .picker-legend'));
+  assert.equal(EVCalc.buildStamp(new Date(2026, 11, 23).getTime(), 4, 1, 4),
+    '20261223-04-01-r04');
+});
+
+test('v4.1r5 picker opens full-width on its own row (all pages)', () => {
+  const css = readWww('style.css');
+  const html = readWww('index.html');
+  // Every date+time picker (Calc, Charge, Finish review, History
+  // edit, Calibration) is a .timepicker; CSS puts date on row 1
+  // and the combined picker full width on its own row below, so
+  // the opened panel is a full-width block, never squeezed
+  // beside the date (ken 2026-12-23, Finish review Actual end).
+  assert.ok(css.includes(
+    '.timepicker .timepicker-row { grid-template-columns: 1fr; }'));
+  assert.ok(css.includes('.timepicker .timepicker-row .combined-picker {'));
+  assert.ok(css.includes('grid-column: 1 / -1;'));
+  assert.ok(css.includes('.timepicker .combined-picker.open { width: 100%; }'));
+  assert.ok(css.includes('.timepicker .picker-panel { width: 100%; }'));
+  assert.ok(css.includes('.timepicker .picker-compact { width: 100%; }'));
+  // Finish review picker lives inside a .timepicker (gets the rule).
+  const review = html.slice(html.indexOf('id="finishReview"'),
+    html.indexOf('id="reviewFinalPct"'));
+  assert.ok(review.includes('class="timepicker"'));
+  assert.ok(review.includes('id="reviewEndHour"'));
+  // Scoped: timer slots / steppers keep their own sizing.
+  assert.ok(css.includes('.timer-time-slot.picker-open { flex: 1 1 100%; }'));
+  assert.ok(css.includes('.cmp-step{flex:0 0 34px;width:34px;height:34px;'));
+  assert.equal(EVCalc.buildStamp(new Date(2026, 11, 23).getTime(), 4, 1, 5),
+    '20261223-04-01-r05');
 });

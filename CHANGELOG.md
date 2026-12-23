@@ -4,6 +4,213 @@ EV home charging calculator for any EV (Synergy WA rates preset; defaults tuned 
 Synergy time-of-use cost, cheapest start time, reminders, history logbook
 and calibration. Android APK + web version; iOS via LiveContainer IPA.
 
+## v4.1r5 — 2026-12-23
+- Layout fix (ken reported 2026-12-23): Finish review
+  "Actual end time" wheel + plain timeline picker now opens
+  on its own full-width row below the date (it was squeezed
+  beside the date in the old side-by-side row). The Calc
+  full-width timepicker layout now applies to every
+  date+time picker — Calc, Charge, Finish review, History
+  edit and Calibration — scoped to .timepicker so timer
+  slots, amps chips and EV vs Petrol steppers are untouched.
+  Plain timeline (no price guide), wheel/timeline sync,
+  24-hour and Finish flow values unchanged.
+- versionName 4.1r5, versionCode 43, build stamp
+  `20261223-04-01-r05`. Same package/signing key;
+  existing data preserved.
+
+## v4.1r4 — 2026-12-23
+- Finish review "Actual end time" picker rebuilt as wheel +
+  timeline combined (ken's trial request): plain neutral 24h
+  timeline with draggable handle and hour scale, hour/minute
+  wheel below, both syncing. NO price guide on this picker —
+  no tariff colour bands, legend, band label or temperature
+  strip. Date field, defaults and Finish flow unchanged
+  (overnight handled by the date as before). Other pickers
+  keep their tariff guide. Pending ken's on-device trial
+  before v4.2.
+- versionName 4.1r4, versionCode 42, build stamp
+  `20261223-04-01-r04`. Same package/signing key;
+  existing data preserved.
+
+## v4.1r3 — 2026-12-23
+- Settings test push alert (ken's request): pick the alert
+  type to test (Preparation / Start charge / Finish /
+  Calibration milestone / Temperature >35°C warning / Charging
+  status), type a delay in seconds (default 5, remembered)
+  and tap Send test push. Each type fires through its real
+  production channel/settings (reminders channel for the
+  first five; silent ongoing status channel for status,
+  auto-cancelled after 2 minutes), marked as a test, so
+  locking the screen or closing the app tests real delivery
+  and DND behaviour per type.
+  Browser version shows an in-page alert after the delay.
+  Trilingual (EN/繁體中文/日本語).
+- versionName 4.1r3, versionCode 41, build stamp
+  `20261223-04-01-r03`. Same package/signing key;
+  existing data preserved.
+
+## v4.1r2 — 2026-12-22
+- Named 4.1r2 at ken's request; includes the four v4.2 items
+  below plus these two fixes.
+- Settings no longer duplicates Electricity plan / Preparation
+  reminder / Voltage: there is now ONE shared set in Settings
+  used by both Calc and Charge. Migration: if the old Calc and
+  Charge copies differed, the Calc/Settings values win and the
+  old Charge copies are ignored on load; calculations otherwise
+  unchanged.
+- EV vs Petrol +/- stepper buttons fixed: they were squeezed
+  into ellipses by the global button padding/min-height; they
+  are round 34px again. Amps chips unchanged.
+- versionName 4.1r2, versionCode 40, build stamp
+  `20261222-04-01-r02`. Same package/signing key;
+  existing data preserved.
+
+## v4.2 — 2026-12-22
+- Start time presets are now 21:10 / 23:10 / 09:10 on Calc and
+  Charge (the car timer works in 10-minute intervals);
+  single-field preset semantics unchanged.
+- Electricity plan, Preparation reminder and Voltage moved from
+  Calc/Charge into Settings (separate Calc and Charge groups,
+  values stay independent and carry over unchanged), freeing
+  space on both pages. Temperature stays on Calc/Charge.
+- Car charger timer times on Calc/Charge are read-only display;
+  Timer 1 / Timer 2 tick boxes still work there, and tapping a
+  timer time shows a message to change it in Settings (timer
+  editing stays in the Settings sliders). Red warning
+  paragraphs unchanged.
+- Amps selector is now buttons 6/8/10/13/15/16/20/25/32A plus
+  Other; Other reveals a custom amps textbox, the value is used
+  and remembered, and a saved non-preset value reopens as Other.
+  Calc and Charge consistent.
+- Trilingual (EN/繁體中文/日本語) for all new strings.
+- versionName 4.2.0, versionCode 39, build stamp
+  `20261222-04-02` (no r suffix on a base release). Same
+  package/signing key; existing data preserved.
+
+## v4.1 — 2026-12-22
+- Charge speed %/hr: Calc and Charge Result show the estimated
+  ≈%/hr (amps × volts, capped at the car AC limit,
+  × efficiency ÷ usable capacity), labelled an
+  estimate — SoC/temperature taper is not included and it is
+  never presented as exact. While charging, the Live panel shows
+  the actual %/hr from elapsed charging time (followed-timer
+  gaps and manual pauses excluded) and Log % milestones, so
+  taper shows in the actual figure; each Log % segment also
+  shows its actual %/hr. No new inputs; nonsense values guarded,
+  display rounded to 1 decimal.
+- History-top Mileage card: this week (Mon–Sun) / this month /
+  this year km plus average km/day (from this year so far),
+  from the initial odometer + History odometer readings. Spans
+  without odometer readings are estimated from charging energy
+  ÷ consumption and marked est.; sparse or missing data
+  shows — and a prompt, never fake numbers.
+- Charge page: temperature guidance moved above the Electricity
+  plan, same as Calc.
+- Calc/Charge car timers: the per-timer Follow/Ignore radio
+  choices are replaced by Timer 1 / Timer 2 tick boxes (Timer 2
+  tick aligned with the Timer 2 start field). Ticked = follow
+  that timer window (pause outside it, finish/cost
+  recalculated); unticked = ignore it (continuous calculation,
+  disable it in the car). Both timers independent, both may be
+  ticked. The red warning stays below, with Timer 1 and Timer 2
+  wording in separate paragraphs. Existing Follow/Ignore
+  settings migrate to tick state (ticked only if the timer was
+  enabled and set to Follow, so calculations are unchanged);
+  stored timer windows are untouched.
+- Settings tab moved last: Calc / Charge / History /
+  Calibration / EV vs Petrol / Settings. The remembered last
+  page is stored by page id (an old numeric index migrates
+  through the old tab order), so reopening lands on the same
+  page after the reorder.
+- Trilingual (EN/繁體中文/日本語) for all new strings.
+- versionName 4.1.0, versionCode 38, build stamp
+  `20261222-04-01` (no r suffix on a base release). Same
+  package/signing key; existing data preserved.
+
+## v4.0 — 2026-12-22
+- EV vs Petrol comparison page (6th tab), promoted from the
+  4.0pre01 web preview ken approved. EV defaults from Settings
+  consumption and electricity plan; petrol km/L ⇄ L/100km ⇄ mpg
+  and $/L ⇄ $/gallon; EV units kWh/100km ⇄ km/kWh ⇄ Wh/km,
+  ¢/kWh ⇄ $/kWh, km ⇄ mile. Home/public charging mix with
+  blended rate; distance modes: odometer (current − initial),
+  custom km/year, or km/day × working days/month. Outputs
+  $/100km, monthly and yearly cost, saving $/%, bar graphs,
+  12-month cumulative saving line, CO2 bars; optional
+  maintenance and price-premium payback. Portrait stacked,
+  landscape side-by-side; full-width sliders with −/+ steppers.
+  Values persist on-device. Trilingual.
+- ☘️ leaf beside Eco on every label/option/badge (Calibration
+  mode dropdown, Range estimate by mode, estimated-range lines,
+  calibration entries, Finish review, History record and edit).
+  Non-eco unchanged; prose hints unchanged.
+- versionName 4.0.0, versionCode 37, build stamp
+  `20261222-04-00` (no r suffix on a base release). Same
+  package/signing key; existing data preserved.
+
+## v3.11 — 2026-12-22
+- History statistics: average cost per km (weighted — total cost
+  ÷ km added, km from battery kWh ÷ consumption) at the top of
+  History, plus a bar/line graph with Week / Month / Year / All
+  timeframes and metrics Cost per km / SoH % / Mileage
+  (odometer) / estimated range at 80% and at 100%. SoH points
+  come from calibration kWh hints and calibrated SoH saved with
+  charges (impossible-efficiency hints excluded); mileage from
+  the initial odometer + odometer readings; estimated range
+  from dash range-left ÷ battery %. Metric/chart/timeframe
+  choice is remembered. Trilingual.
+- Charging timeline: a boundary time label under every
+  colour-segment boundary (tariff band changes such as 00:00 /
+  06:00 / 15:00 / 21:00, plus start/finish and the overtime
+  finish). Narrow segments show boundary labels only; close
+  labels stagger onto a second row at phone width.
+- Settings Timer 1 and Timer 2 are now each a shared
+  start/finish slider like Calc Start + Finish: one 24-hour
+  tariff bar per timer, vertical bar handles, bright inside /
+  dim outside, tap a handle and the wheel syncs, end earlier
+  than start means overnight. Saved timer values migrate
+  unchanged; Calc/Charge enable toggles and per-timer
+  Follow/Ignore are untouched, and changing a Settings timer
+  still re-seeds that timer's Charge-page range.
+- Calc page: temperature guidance moved above the Electricity
+  plan (Charge page order unchanged).
+- versionName 3.11.0, versionCode 36, build stamp
+  `20261222-03-11` (no r suffix on a base release). Same
+  package/signing key; existing settings/history/session/
+  calibration data preserved.
+
+## v3.10 — 2026-12-21
+- Settings: car model and battery capacity are now two separate
+  dropdowns. Battery capacity has its own dropdown of preset kWh
+  values plus Custom (reveals a custom kWh input). Picking a car
+  model auto-fills the battery dropdown; capacity can then be
+  changed independently without changing the model. Existing
+  v3.9 values migrate (preset match or Custom, nominal untouched).
+- Version naming: a base release shows no r suffix anywhere
+  (build stamp `20261221-03-10`); only revisions from r01 onward
+  carry it (3.10r1, ...). No more r00.
+- Calc and Charge layout reordered (both pages): Electricity
+  plan, Preparation reminder, Car charger timer, Current +
+  Voltage side by side, Battery now / Charge to, Time mode,
+  Start at. Controls, collapses, presets and locks unchanged.
+- Charging timeline now sits above Result on Calc and Charge
+  (each still collapses independently with remembered state), so
+  the timeline is visible while changing the time.
+- Charge page Start/Finish time fields moved to their own
+  full-width row like Calc; the picker opens full-width.
+- Calc Start + Finish: one shared 24-hour timeline for both
+  times. Inside the charging window is bright, outside dimmed;
+  two vertical bar handles (Start/Finish) drag, tap a handle or
+  time field to select it and the wheel below syncs to it.
+  Finish earlier than Start means next day. Followed car-timer
+  outside-window hatched segments stay on the same bar; presets
+  still set only their own time; recalculation is live/debounced
+  while dragging. Other time modes unchanged.
+- Calibration new entries default to Eco (was Non-eco). Existing
+  entries keep their stored mode; Finish review still defaults
+  to the last-used mode.
+
 ## v3.9 — 2026-12-21
 - Settings screen rotation: Portrait / Landscape / Auto
   (default Auto, no behaviour change until picked). The Android

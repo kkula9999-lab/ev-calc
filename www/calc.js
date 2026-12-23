@@ -316,6 +316,9 @@
         energyBatteryKwh: energyKwh,
         wallPowerKw: wallPowerKw,
         batteryPowerKw: batteryPowerKw,
+        chargeRatePctPerHour: chargeRatePctPerHour({
+          amps: o.amps, volts: o.volts, capKw: o.capKw,
+          efficiencyPct: o.efficiencyPct, usableKwh: effectiveKwh }),
         cappedByCar: (o.volts * o.amps) / 1000 > o.capKw,
         durationHours: chargeMs / 3600000,
         durationMs: chargeMs,
@@ -376,6 +379,9 @@
       energyBatteryKwh: energyBatteryKwh,
       wallPowerKw: wallPowerKw,
       batteryPowerKw: batteryPowerKw,
+      chargeRatePctPerHour: chargeRatePctPerHour({
+        amps: o.amps, volts: o.volts, capKw: o.capKw,
+        efficiencyPct: o.efficiencyPct, usableKwh: effectiveKwh }),
       cappedByCar: (o.volts * o.amps) / 1000 > o.capKw,
       durationHours: durationHours,
       durationMs: durationMs,
@@ -1289,13 +1295,15 @@
       daysTo: 'latest' };
   }
 
-  /* Build stamp YYYYMMDD-MM-mm-rRR (major/minor/rev 2-digit;
-     v3.8 shortened the old -revRR suffix to -rRR). */
+  /* Build stamp YYYYMMDD-MM-mm, plus -rRR only for revisions
+     r01 onward (ken 2026-12-21: a base release shows no r suffix
+     at all — never r00). Major/minor/rev are 2-digit. */
   function buildStamp(dateMs, major, minor, rev) {
     var d = new Date(dateMs);
     function p2(n) { return String(n).padStart(2, '0'); }
     return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) +
-      '-' + p2(major) + '-' + p2(minor) + '-r' + p2(rev);
+      '-' + p2(major) + '-' + p2(minor) +
+      (rev > 0 ? '-r' + p2(rev) : '');
   }
 
 
@@ -1565,6 +1573,472 @@
   }
 
 
+  /* ---------- v3.11 History statistics ----------
+     Pure aggregation for the History page graph. Metrics:
+       costPerKm  cents/km, weighted (total $ / total km added;
+                  km added = battery kWh / consumption x 100)
+       soh        SoH % points (History calibrated SoH + calibration
+                  kWh hints; impossible-efficiency hints excluded)
+       mileage    odometer km (initial odometer + History readings)
+       range80 / range100  estimated range km at 80% / 100% from
+                  dash range-left / % (calibration + History)
+     Timeframes are rolling windows ending now: week = 7 daily
+     buckets, month = 30 days in 3-day buckets, year = 12 monthly
+     buckets, all = monthly (yearly when the span exceeds 2 years).
+     Bucket value: costPerKm weighted, mileage last reading, other
+     metrics the mean of points in the bucket; empty buckets null. */
+  function historyStats(opts) {
+    var o = opts || {};
+    var history = (Array.isArray(o.history) ? o.history : [])
+      .filter(function (r) { return r && Number.isFinite(r.startMs); })
+      .slice().sort(function (a, b) { return a.startMs - b.startMs; });
+    var consumption = Number(o.consumptionKwhPer100km);
+    if (!(consumption > 0)) consumption = 15;
+    var eff = Number(o.efficiencyPct);
+    if (!(eff > 0 && eff <= 100)) eff = 90;
+    var nowMs = Number.isFinite(o.nowMs) ? o.nowMs : Date.now();
+    var metric = ['costPerKm', 'soh', 'mileage', 'range80', 'range100']
+      .indexOf(o.metric) >= 0 ? o.metric : 'costPerKm';
+    var timeframe = ['week', 'month', 'year', 'all']
+      .indexOf(o.timeframe) >= 0 ? o.timeframe : 'month';
+    function num(v) {
+      return v === null || v === undefined || v === '' ? NaN : Number(v);
+    }
+    var points = [];
+    var totalCost = 0, totalKm = 0, sessions = 0;
+    history.forEach(function (r) {
+      var batt = num(r.batteryKwh);
+      if (!(batt > 0)) {
+        var wall = num(r.wallKwh);
+        batt = wall > 0 ? wall * eff / 100 : NaN;
+      }
+      var cost = num(r.costDollars);
+      if (batt > 0 && Number.isFinite(cost) && cost >= 0) {
+        var km = batt / consumption * 100;
+        if (km > 0) {
+          totalCost += cost; totalKm += km; sessions++;
+          if (metric === 'costPerKm') {
+            points.push({ atMs: r.startMs, value: cost * 100 / km,
+              costDollars: cost, km: km });
+          }
+        }
+      }
+    });
+    if (metric === 'soh') {
+      history.forEach(function (r) {
+        var v = num(r.calibratedSohPct);
+        if (v >= 40 && v <= 110) {
+          points.push({ atMs: num(r.endMs) || r.startMs, value: v });
+        }
+      });
+      var hints = calibrationStats(o.calibration, {
+        usableKwh: Number(o.usableKwh), nominalKwh: Number(o.nominalKwh),
+        efficiencyPct: eff
+      }).kwhHints;
+      hints.forEach(function (h) {
+        if (h.sohEstimatePct >= 40 && h.sohEstimatePct <= 110 &&
+            !(h.efficiencyPct > 100)) {
+          points.push({ atMs: h.atMs, value: h.sohEstimatePct });
+        }
+      });
+    } else if (metric === 'mileage') {
+      var init = o.initialOdometer || {};
+      if (Number.isFinite(num(init.km)) && num(init.km) >= 0 &&
+          Number.isFinite(num(init.dateMs))) {
+        points.push({ atMs: num(init.dateMs), value: num(init.km) });
+      }
+      history.forEach(function (r) {
+        var km = num(r.odometerKm);
+        if (Number.isFinite(km) && km >= 0) {
+          points.push({ atMs: num(r.endMs) || r.startMs, value: km });
+        }
+      });
+    } else if (metric === 'range80' || metric === 'range100') {
+      var target = metric === 'range80' ? 80 : 100;
+      (Array.isArray(o.calibration) ? o.calibration : []).forEach(
+        function (e) {
+          if (!e || e.mode === 'none' || e.source === 'charge-log') return;
+          var pct = num(e.pct), range = num(e.rangeKm);
+          if (pct >= 10 && range > 0 && Number.isFinite(e.atMs)) {
+            var v = range / pct * target;
+            if (v >= 30 && v <= 800) {
+              points.push({ atMs: e.atMs, value: v });
+            }
+          }
+        });
+      history.forEach(function (r) {
+        var pct = num(r.finalPct), range = num(r.rangeLeftKm);
+        if (pct >= 10 && range > 0) {
+          var v = range / pct * target;
+          if (v >= 30 && v <= 800) {
+            points.push({ atMs: num(r.endMs) || r.startMs, value: v });
+          }
+        }
+      });
+    }
+    points.sort(function (a, b) { return a.atMs - b.atMs; });
+    function dayStart(ms) {
+      var d = new Date(ms);
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    }
+    function monthStart(ms, offset) {
+      var d = new Date(ms);
+      return new Date(d.getFullYear(), d.getMonth() + (offset || 0), 1)
+        .getTime();
+    }
+    var bounds = [];
+    if (timeframe === 'week') {
+      var w0 = dayStart(nowMs) - 6 * 86400000;
+      for (var i = 0; i < 7; i++) bounds.push(w0 + i * 86400000);
+      bounds.push(w0 + 7 * 86400000);
+    } else if (timeframe === 'month') {
+      var m0 = dayStart(nowMs) - 29 * 86400000;
+      for (var j = 0; j < 10; j++) bounds.push(m0 + j * 3 * 86400000);
+      bounds.push(m0 + 30 * 86400000);
+    } else if (timeframe === 'year') {
+      for (var k = -11; k <= 1; k++) bounds.push(monthStart(nowMs, k));
+    } else if (points.length) {
+      var first = points[0].atMs;
+      var spanMonths = (monthStart(nowMs) - monthStart(first)) /
+        (30.44 * 86400000);
+      if (spanMonths > 24) {
+        var y0 = new Date(first).getFullYear();
+        var y1 = new Date(nowMs).getFullYear();
+        for (var y = y0; y <= y1 + 1; y++) {
+          bounds.push(new Date(y, 0, 1).getTime());
+        }
+      } else {
+        var cur = monthStart(first);
+        var end = monthStart(nowMs, 1);
+        while (cur <= end) { bounds.push(cur); cur = monthStart(cur, 1); }
+      }
+    }
+    var buckets = [];
+    for (var b = 0; b + 1 < bounds.length; b++) {
+      var inBucket = points.filter(function (p) {
+        return p.atMs >= bounds[b] && p.atMs < bounds[b + 1];
+      });
+      var value = null;
+      if (inBucket.length) {
+        if (metric === 'costPerKm') {
+          var c = inBucket.reduce(function (s, p) {
+            return s + p.costDollars; }, 0);
+          var kmSum = inBucket.reduce(function (s, p) {
+            return s + p.km; }, 0);
+          value = kmSum > 0 ? c * 100 / kmSum : null;
+        } else if (metric === 'mileage') {
+          value = inBucket[inBucket.length - 1].value;
+        } else {
+          value = inBucket.reduce(function (s, p) {
+            return s + p.value; }, 0) / inBucket.length;
+        }
+      }
+      buckets.push({ startMs: bounds[b], endMs: bounds[b + 1],
+        value: value, count: inBucket.length });
+    }
+    return {
+      metric: metric, timeframe: timeframe,
+      avgCostPerKmCents: totalKm > 0 ? totalCost * 100 / totalKm : null,
+      totalCostDollars: totalCost, totalKmAdded: totalKm,
+      sessions: sessions, points: points, buckets: buckets,
+      latestValue: points.length ? points[points.length - 1].value : null
+    };
+  }
+
+
+  /* ---------- v4.1 charge speed (%/hr) + mileage card ---------- */
+
+  /* Estimated (nominal) charge speed in %/hr:
+       amps x volts (capped at the car AC limit when given)
+       x efficiency / usable capacity x 100.
+     This is the same battery power the duration maths uses, so it
+     is consistent with the predicted finish. It is an estimate
+     only: SoC taper (especially above ~80%) and hot/cold battery
+     slow-down are NOT included. Returns null for nonsense inputs
+     (non-positive, efficiency over 100%, or a rate over
+     100%/hr, which no AC charge in this app can do). */
+  function chargeRatePctPerHour(opts) {
+    var o = opts || {};
+    function num(v) {
+      return v === null || v === undefined || v === '' ? NaN : Number(v);
+    }
+    var amps = num(o.amps), volts = num(o.volts);
+    var eff = num(o.efficiencyPct);
+    var usable = num(o.usableKwh);
+    if (!(usable > 0)) {
+      var nominal = num(o.nominalKwh), soh = num(o.sohPct);
+      usable = nominal > 0 && soh > 0 && soh <= 100
+        ? nominal * soh / 100 : NaN;
+    }
+    if (!(amps > 0) || amps > 500 || !(volts > 0) || volts > 2000 ||
+        !(eff > 0) || eff > 100 || !(usable > 0)) return null;
+    var wallKw = amps * volts / 1000;
+    var cap = num(o.capKw);
+    if (cap > 0) wallKw = Math.min(wallKw, cap);
+    var rate = wallKw * (eff / 100) / usable * 100;
+    return rate > 0 && rate <= 100 ? rate : null;
+  }
+
+  /* Actual charge speed in %/hr from Log % milestones: % gained
+     over actual charging time (the caller passes charging elapsed
+     with followed-timer gaps and manual pauses already excluded,
+     so SoC/temperature taper shows up in the figure). Guards:
+     needs a positive gain over at least 10 minutes of charging
+     (a 1% log after a minute would read as a nonsense 60%/hr)
+     and a rate of at most 100%/hr. */
+  function actualChargeRatePctPerHour(opts) {
+    var o = opts || {};
+    function num(v) {
+      return v === null || v === undefined || v === '' ? NaN : Number(v);
+    }
+    var from = num(o.fromPct), to = num(o.toPct);
+    var chargingMs = num(o.chargingMs);
+    if (!Number.isFinite(from) || !Number.isFinite(to) ||
+        !(to > from) || to > 100 || from < 0 ||
+        !(chargingMs >= 10 * 60000)) return null;
+    var rate = (to - from) / (chargingMs / 3600000);
+    return rate > 0 && rate <= 100 ? rate : null;
+  }
+
+  /* Mileage card (History top): this week (Mon-Sun calendar week,
+     matching History grouping) / this month / this year km, plus
+     average km/day from this year so far.
+     Sources, in order of trust:
+       - Odometer points: the Settings initial odometer + odometer
+         readings saved with History records. A segment between
+         two readings fully inside the period counts in full; a
+         segment straddling a period boundary is allocated by
+         time overlap and the period is flagged estimated.
+       - Spans with no odometer coverage (before the first reading
+         or after the latest one) are estimated from charging
+         energy / consumption and flagged estimated. The span
+         before the initial-odometer date is not counted at all
+         (the car was not owned / not recorded yet).
+       - No odometer points at all: the whole period is the
+         charging-energy estimate, flagged estimated; with no
+         charging records either, km is null (never a fake 0).
+     A latest reading more than a day old with no charging since
+     still flags estimated (the car may have been driven without
+     charging). Decreasing / absurd readings are dropped so one
+     typo cannot poison the totals. Record-only: this never feeds
+     consumption, efficiency or SoH. */
+  function mileageSummary(opts) {
+    var o = opts || {};
+    function num(v) {
+      return v === null || v === undefined || v === '' ? NaN : Number(v);
+    }
+    var nowMs = Number.isFinite(num(o.nowMs)) ? num(o.nowMs) : Date.now();
+    var consumption = num(o.consumptionKwhPer100km);
+    if (!(consumption > 0)) consumption = 15;
+    var eff = num(o.efficiencyPct);
+    if (!(eff > 0 && eff <= 100)) eff = 90;
+    var history = (Array.isArray(o.history) ? o.history : [])
+      .filter(function (r) { return r && Number.isFinite(num(r.startMs)); })
+      .slice().sort(function (a, b) { return a.startMs - b.startMs; });
+    var init = o.initialOdometer || {};
+    var initKm = num(init.km), initMs = num(init.dateMs);
+    var hasInitial = Number.isFinite(initKm) && initKm >= 0 &&
+      Number.isFinite(initMs);
+    // Odometer points, monotonic and sane (<= 2000 km/day).
+    var rawPoints = [];
+    if (hasInitial) {
+      rawPoints.push({ atMs: initMs, km: initKm, initial: true });
+    }
+    history.forEach(function (r) {
+      var km = num(r.odometerKm);
+      var at = num(r.endMs !== null && r.endMs !== undefined
+        ? r.endMs : r.startMs);
+      if (Number.isFinite(km) && km >= 0 && Number.isFinite(at)) {
+        rawPoints.push({ atMs: at, km: km, initial: false });
+      }
+    });
+    rawPoints.sort(function (a, b) {
+      return a.atMs - b.atMs || a.km - b.km;
+    });
+    var points = [];
+    rawPoints.forEach(function (p) {
+      if (p.atMs > nowMs + 86400000) return; // future reading: typo
+      var prev = points[points.length - 1];
+      if (!prev) { points.push(p); return; }
+      if (p.atMs === prev.atMs) {
+        if (p.km > prev.km) points[points.length - 1] = p;
+        return;
+      }
+      if (p.km < prev.km) return; // decreasing: drop the later one
+      var days = (p.atMs - prev.atMs) / 86400000;
+      if (days > 0 && (p.km - prev.km) / days > 2000) return;
+      points.push(p);
+    });
+    // Charging-energy km for records starting in [fromMs, toMs).
+    function energyKm(fromMs, toMs) {
+      var km = 0, any = false;
+      history.forEach(function (r) {
+        if (r.startMs < fromMs || r.startMs >= toMs) return;
+        var batt = num(r.batteryKwh);
+        if (!(batt > 0)) {
+          var wall = num(r.wallKwh);
+          batt = wall > 0 ? wall * eff / 100 : NaN;
+        }
+        if (batt > 0) { km += batt / consumption * 100; any = true; }
+      });
+      return { km: km, any: any };
+    }
+    function periodKm(startMs) {
+      var endMs = nowMs;
+      if (!(endMs > startMs)) {
+        return { km: null, estimated: false, hasData: false };
+      }
+      // Before the initial-odometer date does not count.
+      var from = hasInitial ? Math.max(startMs, initMs) : startMs;
+      if (from >= endMs) {
+        return { km: null, estimated: false, hasData: false };
+      }
+      var km = 0, estimated = false, hasData = false;
+      var coveredFrom = null, coveredTo = null;
+      for (var i = 1; i < points.length; i++) {
+        var a = points[i - 1], b = points[i];
+        var segKm = b.km - a.km;
+        var overlapFrom = Math.max(a.atMs, from);
+        var overlapTo = Math.min(b.atMs, endMs);
+        if (overlapTo <= overlapFrom) continue;
+        hasData = true;
+        if (a.atMs >= from && b.atMs <= endMs) {
+          km += segKm;
+        } else {
+          // Boundary inside the segment: allocate by time.
+          km += segKm * (overlapTo - overlapFrom) / (b.atMs - a.atMs);
+          estimated = true;
+        }
+        if (coveredFrom === null || overlapFrom < coveredFrom) {
+          coveredFrom = overlapFrom;
+        }
+        if (coveredTo === null || overlapTo > coveredTo) {
+          coveredTo = overlapTo;
+        }
+      }
+      var firstAt = points.length ? points[0].atMs : null;
+      var lastAt = points.length ? points[points.length - 1].atMs : null;
+      if (!points.length) {
+        var all = energyKm(from, endMs);
+        return all.any
+          ? { km: all.km, estimated: true, hasData: true }
+          : { km: null, estimated: false, hasData: false };
+      }
+      // Head span before the first reading (and not before the
+      // initial date, which `from` already clips).
+      if (firstAt > from) {
+        var head = energyKm(from, Math.min(firstAt, endMs));
+        if (head.any) { km += head.km; hasData = true; }
+        estimated = true;
+      }
+      // Tail span after the latest reading.
+      if (lastAt < endMs) {
+        var tail = energyKm(Math.max(lastAt, from), endMs);
+        if (tail.any) { km += tail.km; hasData = true; }
+        if (tail.any || endMs - lastAt > 86400000) estimated = true;
+        if (lastAt >= from) hasData = true;
+      }
+      if (coveredFrom !== null) hasData = true;
+      // A single reading inside the period with nothing else is
+      // data (0 km known + estimated tail above), not "no data".
+      if (!hasData && lastAt >= from && lastAt <= endMs) hasData = true;
+      return hasData
+        ? { km: km, estimated: estimated, hasData: true }
+        : { km: null, estimated: false, hasData: false };
+    }
+    var now = new Date(nowMs);
+    var dayStart = new Date(now.getFullYear(), now.getMonth(),
+      now.getDate()).getTime();
+    var dow = (now.getDay() + 6) % 7; // Monday = 0
+    var weekStart = dayStart - dow * 86400000;
+    var monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+      .getTime();
+    var yearStart = new Date(now.getFullYear(), 0, 1).getTime();
+    var week = periodKm(weekStart);
+    var month = periodKm(monthStart);
+    var year = periodKm(yearStart);
+    // Average per day from this year so far (clipped to the
+    // initial-odometer date when that is later), falling back to
+    // month, then week, when the year has no data.
+    var avgPerDay = null, avgEstimated = false, avgBasis = null;
+    var firstDataMs = null;
+    if (points.length) firstDataMs = points[0].atMs;
+    if (history.length) {
+      firstDataMs = firstDataMs === null ? history[0].startMs
+        : Math.min(firstDataMs, history[0].startMs);
+    }
+    [['year', year, yearStart], ['month', month, monthStart],
+     ['week', week, weekStart]].forEach(function (cand) {
+      if (avgPerDay !== null) return;
+      var p = cand[1];
+      if (!p.hasData || p.km === null) return;
+      // Denominator runs from the later of the period start and
+      // the first data (initial odometer / first record), so a
+      // December start does not dilute the average over a year.
+      // Under 2 days of span the average is noise: show none.
+      var from = cand[2];
+      if (hasInitial) from = Math.max(from, initMs);
+      else if (firstDataMs !== null) from = Math.max(from, firstDataMs);
+      var days = (nowMs - from) / 86400000;
+      if (days < 2) return;
+      avgPerDay = p.km / days;
+      avgEstimated = p.estimated;
+      avgBasis = cand[0];
+    });
+    return {
+      week: week, month: month, year: year,
+      avgPerDay: avgPerDay, avgEstimated: avgEstimated,
+      avgBasis: avgBasis,
+      hasOdometer: points.length > 0,
+      hasInitial: hasInitial
+    };
+  }
+
+  /* ---------- v4.0 EV vs Petrol comparison ---------- */
+  // Pure maths for the compare page. Inputs are already normalised:
+  // evKwhPer100km, blended electricity price derived from home/public
+  // mix, petrol litres per 100km, $/L, yearly km, optional yearly
+  // maintenance and purchase-price difference for payback.
+  function compareEvPetrol(o) {
+    o = o || {};
+    function num(v, d) { v = Number(v); return isFinite(v) && v >= 0 ? v : d; }
+    var evKwh = num(o.evKwhPer100km, 15);
+    var homePct = Math.min(100, num(o.homePct, 90));
+    var homeCents = num(o.homeCentsPerKwh, 20);
+    var publicCents = num(o.publicCentsPerKwh, 60);
+    var blendedCents = homeCents * homePct / 100 +
+      publicCents * (100 - homePct) / 100;
+    var petrolL = num(o.petrolLPer100km, 8);
+    var petrolPrice = num(o.petrolDollarsPerL, 1.7);
+    var yearlyKm = num(o.yearlyKm, 0);
+    var evMaint = num(o.evMaintYearly, 0);
+    var petrolMaint = num(o.petrolMaintYearly, 0);
+    var priceDiff = num(o.priceDiffDollars, 0);
+    var evPer100 = evKwh * blendedCents / 100;
+    var petrolPer100 = petrolL * petrolPrice;
+    var evYearEnergy = evPer100 * yearlyKm / 100;
+    var petrolYearEnergy = petrolPer100 * yearlyKm / 100;
+    var evYear = evYearEnergy + evMaint;
+    var petrolYear = petrolYearEnergy + petrolMaint;
+    var savingYear = petrolYear - evYear;
+    return {
+      blendedCentsPerKwh: blendedCents,
+      evPer100: evPer100, petrolPer100: petrolPer100,
+      evMonthly: evYear / 12, petrolMonthly: petrolYear / 12,
+      evYearly: evYear, petrolYearly: petrolYear,
+      evYearEnergy: evYearEnergy, petrolYearEnergy: petrolYearEnergy,
+      savingYearly: savingYear,
+      savingPct: petrolYear > 0 ? savingYear / petrolYear * 100 : 0,
+      // CO2: WA grid ~0.51 kg/kWh, petrol 2.31 kg/L (tailpipe).
+      evCo2Per100: evKwh * 0.51, petrolCo2Per100: petrolL * 2.31,
+      evCo2Yearly: evKwh * yearlyKm / 100 * 0.51,
+      petrolCo2Yearly: petrolL * yearlyKm / 100 * 2.31,
+      paybackYears: priceDiff > 0 && savingYear > 0
+        ? priceDiff / savingYear : null
+    };
+  }
+
+
   return {
     PLANS: PLANS,
     PROVIDERS: PROVIDERS,
@@ -1587,6 +2061,11 @@
     calibrationSanity: calibrationSanity,
     calibrationEntryEfficiency: calibrationEntryEfficiency,
     odometerSummary: odometerSummary,
+    historyStats: historyStats,
+    chargeRatePctPerHour: chargeRatePctPerHour,
+    actualChargeRatePctPerHour: actualChargeRatePctPerHour,
+    mileageSummary: mileageSummary,
+    compareEvPetrol: compareEvPetrol,
     fmtPct: fmtPct,
     roundPct: roundPct,
     buildStamp: buildStamp,

@@ -74,16 +74,16 @@ jobs:
             echo "No .app found under build/"; find build -name "*.app"; exit 1
           fi
           echo "Packaging $APP_PATH"
-          rm -rf Payload ev-calc-v3.9.ipa
+          rm -rf Payload ev-calc-v4.1r5.ipa
           mkdir Payload
           cp -R "$APP_PATH" Payload/
-          zip -r ev-calc-v3.9.ipa Payload
-          unzip -l ev-calc-v3.9.ipa | head -30
-          ls -lh ev-calc-v3.9.ipa
+          zip -r ev-calc-v4.1r5.ipa Payload
+          unzip -l ev-calc-v4.1r5.ipa | head -30
+          ls -lh ev-calc-v4.1r5.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: ev-calc-v3.9-ipa
-          path: ev-calc-v3.9.ipa
+          name: ev-calc-v4.1r5-ipa
+          path: ev-calc-v4.1r5.ipa
           if-no-files-found: error
